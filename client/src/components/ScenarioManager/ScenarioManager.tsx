@@ -1,14 +1,16 @@
 import { useState } from 'react';
+import type { ScenarioSummary } from '../../types/models';
+import { isNameTaken, scenarioLabel } from '../../utils/scenarios';
 import './ScenarioManager.css';
 
 interface ScenarioManagerProps {
-  scenarios: string[];
-  selected: string | null;
-  onSwitch: (name: string) => void;
-  onCreate: (name: string, description: string, basedOn: string | null) => void;
-  onDuplicate: (sourceName: string, newName: string) => void;
-  onDelete: (name: string) => void;
-  onCompare: (names: string[]) => void;
+  scenarios: ScenarioSummary[];
+  selected: string | null; // Scenario id
+  onSwitch: (id: string) => void;
+  onCreate: (name: string, description: string, basedOnId: string | null) => void;
+  onDuplicate: (sourceId: string, newName: string) => void;
+  onDelete: (id: string) => void;
+  onCompare: (ids: string[]) => void;
 }
 
 type Dialog = 'create' | 'delete' | 'compare' | null;
@@ -23,6 +25,8 @@ export default function ScenarioManager({
   onCompare,
 }: ScenarioManagerProps) {
   const [dialog, setDialog] = useState<Dialog>(null);
+  const selectedScenario = scenarios.find((s) => s.id === selected);
+  const selectedLabel = selectedScenario ? scenarioLabel(selectedScenario, scenarios) : '';
 
   // Create form state
   const [newName, setNewName] = useState('');
@@ -35,6 +39,9 @@ export default function ScenarioManager({
 
   // Compare form state
   const [compareSelection, setCompareSelection] = useState<string[]>([]);
+
+  const newNameTaken = isNameTaken(newName, scenarios);
+  const dupNameTaken = isNameTaken(dupName, scenarios);
 
   function resetCreateForm() {
     setNewName('');
@@ -55,14 +62,14 @@ export default function ScenarioManager({
 
   function handleCreate() {
     const trimmed = newName.trim();
-    if (!trimmed) return;
+    if (!trimmed || newNameTaken) return;
     onCreate(trimmed, newDescription.trim(), basedOn || null);
     resetCreateForm();
   }
 
   function handleDuplicate() {
     const trimmed = dupName.trim();
-    if (!trimmed || !selected) return;
+    if (!trimmed || dupNameTaken || !selected) return;
     onDuplicate(selected, trimmed);
     resetDuplicateForm();
   }
@@ -79,19 +86,19 @@ export default function ScenarioManager({
     resetCompareForm();
   }
 
-  function toggleCompareScenario(name: string) {
+  function toggleCompareScenario(id: string) {
     setCompareSelection((prev) => {
-      if (prev.includes(name)) {
-        return prev.filter((n) => n !== name);
+      if (prev.includes(id)) {
+        return prev.filter((s) => s !== id);
       }
       if (prev.length >= 4) return prev;
-      return [...prev, name];
+      return [...prev, id];
     });
   }
 
   function openDuplicate() {
-    if (!selected) return;
-    setDupName(`${selected}-copy`);
+    if (!selectedScenario) return;
+    setDupName(`${selectedScenario.name}-copy`);
     setShowDuplicate(true);
   }
 
@@ -108,8 +115,8 @@ export default function ScenarioManager({
           value={selected ?? ''}
           onChange={(e) => onSwitch(e.target.value)}
         >
-          {scenarios.map((name) => (
-            <option key={name} value={name}>{name}</option>
+          {scenarios.map((s) => (
+            <option key={s.id} value={s.id}>{scenarioLabel(s, scenarios)}</option>
           ))}
           {scenarios.length === 0 && (
             <option value="" disabled>No scenarios</option>
@@ -158,6 +165,7 @@ export default function ScenarioManager({
                 placeholder="e.g. Early Retirement"
                 autoFocus
               />
+              {newNameTaken && <span className="sc-name-error">A scenario with this name already exists.</span>}
             </label>
 
             <label className="sc-label">
@@ -179,8 +187,8 @@ export default function ScenarioManager({
                 onChange={(e) => setBasedOn(e.target.value)}
               >
                 <option value="">Empty scenario</option>
-                {scenarios.map((name) => (
-                  <option key={name} value={name}>{name}</option>
+                {scenarios.map((s) => (
+                  <option key={s.id} value={s.id}>{scenarioLabel(s, scenarios)}</option>
                 ))}
               </select>
             </label>
@@ -190,7 +198,7 @@ export default function ScenarioManager({
               <button
                 className="sc-btn sc-btn-primary"
                 onClick={handleCreate}
-                disabled={!newName.trim()}
+                disabled={!newName.trim() || newNameTaken}
               >
                 Create
               </button>
@@ -203,7 +211,7 @@ export default function ScenarioManager({
       {showDuplicate && (
         <div className="sc-overlay" onClick={resetDuplicateForm}>
           <div className="sc-dialog" onClick={(e) => e.stopPropagation()}>
-            <h3>Duplicate "{selected}"</h3>
+            <h3>Duplicate "{selectedLabel}"</h3>
 
             <label className="sc-label">
               New name
@@ -214,6 +222,7 @@ export default function ScenarioManager({
                 onChange={(e) => setDupName(e.target.value)}
                 autoFocus
               />
+              {dupNameTaken && <span className="sc-name-error">A scenario with this name already exists.</span>}
             </label>
 
             <div className="sc-actions">
@@ -221,7 +230,7 @@ export default function ScenarioManager({
               <button
                 className="sc-btn sc-btn-primary"
                 onClick={handleDuplicate}
-                disabled={!dupName.trim()}
+                disabled={!dupName.trim() || dupNameTaken}
               >
                 Duplicate
               </button>
@@ -240,15 +249,15 @@ export default function ScenarioManager({
             </p>
 
             <div className="sc-compare-list">
-              {scenarios.map((name) => (
-                <label key={name} className="sc-compare-item">
+              {scenarios.map((s) => (
+                <label key={s.id} className="sc-compare-item">
                   <input
                     type="checkbox"
-                    checked={compareSelection.includes(name)}
-                    onChange={() => toggleCompareScenario(name)}
-                    disabled={!compareSelection.includes(name) && compareSelection.length >= 4}
+                    checked={compareSelection.includes(s.id)}
+                    onChange={() => toggleCompareScenario(s.id)}
+                    disabled={!compareSelection.includes(s.id) && compareSelection.length >= 4}
                   />
-                  <span>{name}</span>
+                  <span>{scenarioLabel(s, scenarios)}</span>
                 </label>
               ))}
             </div>
@@ -273,7 +282,7 @@ export default function ScenarioManager({
           <div className="sc-dialog" onClick={(e) => e.stopPropagation()}>
             <h3>Delete Scenario</h3>
             <p className="sc-confirm-text">
-              Are you sure you want to delete <strong>"{selected}"</strong>? This cannot be undone.
+              Are you sure you want to delete <strong>"{selectedLabel}"</strong>? This cannot be undone.
             </p>
             <div className="sc-actions">
               <button className="sc-btn" onClick={() => setDialog(null)}>Cancel</button>

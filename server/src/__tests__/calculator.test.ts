@@ -4,6 +4,7 @@ import type { Scenario, ScenarioConfig, SalaryModel, MortgageModel, RetirementAc
 
 function makeScenario(overrides: Partial<Scenario> = {}): Scenario {
   return {
+    id: 'test',
     name: 'test',
     description: '',
     config: { startYear: 2025, endYear: 2030, cpiRate: 3.0, startingCashBalance: 0 },
@@ -804,6 +805,7 @@ describe('Cash on hand calculation', () => {
 
   it('should default to 0 when startingCashBalance is missing', () => {
     const scenario = {
+      id: 'test',
       name: 'test',
       description: '',
       config: { startYear: 2025, endYear: 2026, cpiRate: 3.0 } as ScenarioConfig,

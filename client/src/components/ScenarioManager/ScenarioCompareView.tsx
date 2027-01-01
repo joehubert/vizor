@@ -11,9 +11,16 @@ import {
 } from 'recharts';
 import type { CalculationOutput } from '../../types/models';
 import { formatDollars, formatDollarsAxis } from '../../utils/format';
+import { scenarioLabel } from '../../utils/scenarios';
 import OverviewLineChart from '../Charts/OverviewLineChart';
 
 const SCENARIO_COLORS = ['#3b82f6', '#ef4444', '#22c55e', '#f59e0b'];
+
+// Ids are unique and free of characters that Recharts reads as a path. The
+// prefix keeps a scenario with the id "year" apart from the x-axis value.
+function seriesKey(result: CalculationOutput): string {
+  return `scenario-${result.scenarioId}`;
+}
 
 interface Props {
   results: CalculationOutput[];
@@ -21,6 +28,10 @@ interface Props {
 }
 
 export default function ScenarioCompareView({ results, onClose }: Props) {
+  const summaries = results.map((r) => ({ id: r.scenarioId, name: r.scenarioName }));
+  const label = (r: CalculationOutput) =>
+    scenarioLabel({ id: r.scenarioId, name: r.scenarioName }, summaries);
+
   // Build overlay chart data for both Cumulative Net and Cash on Hand comparisons
   const { overlayDataCumNet, overlayDataCashOnHand } = useMemo(() => {
     // Find the widest year range
@@ -39,8 +50,8 @@ export default function ScenarioCompareView({ results, onClose }: Props) {
       const rowCumNet: Record<string, number | null> = { year: y };
       const rowCashOnHand: Record<string, number | null> = { year: y };
       for (const result of results) {
-        rowCumNet[result.scenarioName] = null;
-        rowCashOnHand[result.scenarioName] = null;
+        rowCumNet[seriesKey(result)] = null;
+        rowCashOnHand[seriesKey(result)] = null;
       }
       yearMapCumNet.set(y, rowCumNet);
       yearMapCashOnHand.set(y, rowCashOnHand);
@@ -49,9 +60,9 @@ export default function ScenarioCompareView({ results, onClose }: Props) {
     for (const result of results) {
       for (const yd of result.years) {
         const rowCumNet = yearMapCumNet.get(yd.year);
-        if (rowCumNet) rowCumNet[result.scenarioName] = yd.cumulativeNet;
+        if (rowCumNet) rowCumNet[seriesKey(result)] = yd.cumulativeNet;
         const rowCashOnHand = yearMapCashOnHand.get(yd.year);
-        if (rowCashOnHand) rowCashOnHand[result.scenarioName] = yd.cashOnHand;
+        if (rowCashOnHand) rowCashOnHand[seriesKey(result)] = yd.cashOnHand;
       }
     }
 
@@ -72,8 +83,8 @@ export default function ScenarioCompareView({ results, onClose }: Props) {
 
       <div className="compare-charts">
         {results.map((result, i) => (
-          <section key={result.scenarioName} className="chart-section">
-            <h2 style={{ color: SCENARIO_COLORS[i] }}>{result.scenarioName}</h2>
+          <section key={result.scenarioId} className="chart-section">
+            <h2 style={{ color: SCENARIO_COLORS[i] }}>{label(result)}</h2>
             <OverviewLineChart years={result.years} />
           </section>
         ))}
@@ -92,9 +103,10 @@ export default function ScenarioCompareView({ results, onClose }: Props) {
               <Legend />
               {results.map((result, i) => (
                 <Line
-                  key={result.scenarioName}
+                  key={result.scenarioId}
                   type="monotone"
-                  dataKey={result.scenarioName}
+                  dataKey={seriesKey(result)}
+                  name={label(result)}
                   stroke={SCENARIO_COLORS[i]}
                   strokeWidth={2}
                   dot={false}
@@ -119,9 +131,10 @@ export default function ScenarioCompareView({ results, onClose }: Props) {
               <Legend />
               {results.map((result, i) => (
                 <Line
-                  key={result.scenarioName}
+                  key={result.scenarioId}
                   type="monotone"
-                  dataKey={result.scenarioName}
+                  dataKey={seriesKey(result)}
+                  name={label(result)}
                   stroke={SCENARIO_COLORS[i]}
                   strokeWidth={2}
                   dot={false}

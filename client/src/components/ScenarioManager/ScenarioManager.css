@@ -168,3 +168,8 @@
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
+
+.sc-name-error {
+  color: #dc2626;
+  font-size: 0.8rem;
+}

@@ -2,11 +2,12 @@
 
 ## Scenario Structure
 
-A scenario is the top-level container. Each scenario is stored as a single JSON file in `data/scenarios/`.
+A scenario is the top-level container. Each scenario is stored as a single JSON file, `data/scenarios/<id>.json`.
 
 ```typescript
 interface Scenario {
-  name: string;                    // Display name, also used as filename (slugified)
+  id: string;                      // Unique key, same as the filename without .json
+  name: string;                    // Display name, unique ignoring case
   description: string;             // Optional user notes
   config: ScenarioConfig;
   basedOn: string | null;          // Name of baseline scenario, or null if this IS the baseline
@@ -19,6 +20,13 @@ interface ScenarioConfig {
   cpiRate: number;                 // Default annual inflation rate (percent), from defaults.json
 }
 ```
+
+### Scenario ids
+
+- The server assigns the id when a scenario is created or duplicated. It is the name in lowercase with other characters replaced by hyphens, plus `-2`, `-3` and so on if that id is in use. A name with no usable characters becomes `scenario`.
+- The id never changes. Renaming a scenario changes only `name`, so the file stays where it is.
+- On load, the id always comes from the filename. Files saved before ids existed need no changes, and any `id` inside a file is ignored.
+- Files that already share a name keep working. The UI shows the id next to the name to tell them apart.
 
 ## Model Types
 

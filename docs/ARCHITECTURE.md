@@ -87,12 +87,12 @@ vizor/
 
 ### Request/Response Pattern
 
-1. Frontend requests a scenario via `GET /api/scenarios/:name`
+1. Frontend requests a scenario via `GET /api/scenarios/:id`
 2. Backend reads the scenario JSON file from `data/scenarios/`
 3. Backend passes the scenario through the calculation engine
 4. Backend returns both the raw scenario (for editing) and the calculated output (for display)
 5. Frontend renders charts from the calculated output and forms from the raw scenario
-6. When the user edits a model, frontend sends `PUT /api/scenarios/:name` with the updated scenario
+6. When the user edits a model, frontend sends `PUT /api/scenarios/:id` with the updated scenario
 7. Backend writes the updated JSON and returns recalculated output
 
 ### API Endpoints
@@ -101,13 +101,13 @@ vizor/
 |--------|------|---------|
 | GET | `/api/defaults` | Return defaults.json |
 | PUT | `/api/defaults` | Update defaults.json |
-| GET | `/api/scenarios` | List all scenario names |
-| GET | `/api/scenarios/:name` | Return scenario + calculated output |
-| POST | `/api/scenarios` | Create new scenario |
-| PUT | `/api/scenarios/:name` | Update scenario, return recalculated output |
-| DELETE | `/api/scenarios/:name` | Delete scenario |
-| POST | `/api/scenarios/:name/duplicate` | Duplicate a scenario |
-| GET | `/api/scenarios/compare?names=a,b,c` | Return calculated output for multiple scenarios |
+| GET | `/api/scenarios` | List every scenario as `{ id, name }` |
+| GET | `/api/scenarios/:id` | Return scenario + calculated output |
+| POST | `/api/scenarios` | Create new scenario. The server assigns the id. Returns 409 if the name is in use |
+| PUT | `/api/scenarios/:id` | Update or rename scenario, return recalculated output. Returns 409 if the new name is in use |
+| DELETE | `/api/scenarios/:id` | Delete scenario |
+| POST | `/api/scenarios/:id/duplicate` | Duplicate a scenario with new model ids. Returns 409 if the name is in use |
+| GET | `/api/scenarios/compare?ids=a,b,c` | Return calculated output for multiple scenarios |
 
 ## Key Design Decisions
 

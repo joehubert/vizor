@@ -207,9 +207,10 @@ Hint below the benefit field: "Check ssa.gov for your estimated benefit"
 
 ### Creating a Scenario
 - User clicks "New Scenario"
-- Prompted for name and description
+- Prompted for name and description. The name must not match an existing scenario, ignoring case
 - Optionally selects a baseline scenario to base it on
 - If based on a baseline, all models are copied and the user can toggle/edit
+- The new scenario is selected in the picker
 
 ### Editing Models in a Scenario
 - Clicking a model in the sidebar opens its form
