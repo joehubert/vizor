@@ -1,6 +1,7 @@
 // Vizor — Calculation Output Types
 
 export interface CalculationOutput {
+  scenarioId: string;
   scenarioName: string;
   years: YearData[];
   accountBalances: AccountBalanceYear[];

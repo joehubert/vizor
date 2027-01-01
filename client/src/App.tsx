@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import type { ScenarioResponse, ScenarioConfig, Defaults, Model, ModelType, Scenario, CalculationOutput } from './types/models';
+import { useState, useEffect } from 'react';
+import type { ScenarioResponse, ScenarioConfig, Defaults, Model, ModelType, Scenario, ScenarioSummary, CalculationOutput } from './types/models';
 import OverviewLineChart from './components/Charts/OverviewLineChart';
 import StackedBarChart from './components/Charts/StackedBarChart';
 import InvestmentBalanceChart from './components/Charts/InvestmentBalanceChart';
@@ -10,6 +10,7 @@ import TemplatePicker from './components/ModelForms/TemplatePicker';
 import ScenarioManager from './components/ScenarioManager/ScenarioManager';
 import ScenarioCompareView from './components/ScenarioManager/ScenarioCompareView';
 import SettingsModal from './components/Settings/SettingsModal';
+import { scenarioUrl } from './utils/scenarios';
 import './App.css';
 
 const currentYear = new Date().getFullYear();
@@ -49,7 +50,7 @@ function createNewModel(type: ModelType, defaults: Defaults, scenarioEndYear: nu
 }
 
 function App() {
-  const [scenarios, setScenarios] = useState<string[]>([]);
+  const [scenarios, setScenarios] = useState<ScenarioSummary[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<ScenarioResponse | null>(null);
   const [defaults, setDefaults] = useState<Defaults | null>(null);
@@ -78,13 +79,13 @@ function App() {
   // Load scenarios and defaults on mount
   useEffect(() => {
     Promise.all([
-      fetchJSON<string[]>('/api/scenarios'),
+      fetchJSON<ScenarioSummary[]>('/api/scenarios'),
       fetchJSON<Defaults>('/api/defaults'),
     ])
-      .then(([names, defs]) => {
-        setScenarios(names);
+      .then(([list, defs]) => {
+        setScenarios(list);
         setDefaults(defs);
-        if (names.length > 0) setSelected(names[0]);
+        if (list.length > 0) setSelected(list[0].id);
         setLoading(false);
       })
       .catch((err) => {
@@ -94,25 +95,38 @@ function App() {
   }, []);
 
   // Refresh the scenario list from the server
-  function refreshScenarios(): Promise<string[]> {
-    return fetchJSON<string[]>('/api/scenarios')
-      .then((names) => {
-        setScenarios(names);
-        return names;
+  function refreshScenarios(): Promise<ScenarioSummary[]> {
+    return fetchJSON<ScenarioSummary[]>('/api/scenarios')
+      .then((list) => {
+        setScenarios(list);
+        return list;
       });
   }
 
   // Load scenario detail when selection changes
-  const loadScenario = useCallback((name: string) => {
-    fetchJSON<ScenarioResponse>(`/api/scenarios/${name}`)
-      .then((data) => setDetail(data))
-      .catch((err) => setError(err.message));
-  }, []);
-
   useEffect(() => {
-    if (selected) loadScenario(selected);
-    else setDetail(null);
-  }, [selected, loadScenario]);
+    if (!selected) {
+      setDetail(null);
+      return;
+    }
+    let isCurrent = true;
+    fetchJSON<ScenarioResponse>(scenarioUrl(selected))
+      .then((data) => {
+        if (isCurrent) setDetail(data);
+      })
+      .catch((err) => {
+        if (!isCurrent) return;
+        // Don't leave the previous scenario on screen under this one's name
+        setDetail(null);
+        setError(err.message);
+      });
+    return () => { isCurrent = false; };
+  }, [selected]);
+
+  // Show a saved scenario, unless the user has since moved to another one
+  function showSaved(data: ScenarioResponse) {
+    setDetail((current) => (current?.scenario.id === data.scenario.id ? data : current));
+  }
 
   // Initialize chart year range when scenario data changes
   useEffect(() => {
@@ -128,16 +142,16 @@ function App() {
 
   // Save updated scenario to server and refresh
   function saveScenario(updatedModels: Model[]) {
-    if (!detail || !selected) return;
+    if (!detail) return;
     setSaving(true);
     const updatedScenario = { ...detail.scenario, models: updatedModels };
-    fetchJSON<ScenarioResponse>(`/api/scenarios/${selected}`, {
+    fetchJSON<ScenarioResponse>(scenarioUrl(detail.scenario.id), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedScenario),
     })
       .then((data) => {
-        setDetail(data);
+        showSaved(data);
         setEditingModelId(null);
         setNewModel(null);
       })
@@ -147,15 +161,15 @@ function App() {
 
   // Save updated scenario config to server and refresh
   function saveConfig(updatedConfig: ScenarioConfig) {
-    if (!detail || !selected) return;
+    if (!detail) return;
     setSaving(true);
     const updatedScenario = { ...detail.scenario, config: updatedConfig };
-    fetchJSON<ScenarioResponse>(`/api/scenarios/${selected}`, {
+    fetchJSON<ScenarioResponse>(scenarioUrl(detail.scenario.id), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedScenario),
     })
-      .then((data) => setDetail(data))
+      .then(showSaved)
       .catch((err) => setError(err.message))
       .finally(() => setSaving(false));
   }
@@ -197,65 +211,59 @@ function App() {
   }
 
   // Scenario management: switch
-  function handleScenarioSwitch(name: string) {
-    setSelected(name);
+  function handleScenarioSwitch(id: string) {
+    setSelected(id);
     setEditingModelId(null);
     setNewModel(null);
   }
 
+  // Refresh the list and select a scenario the server just created
+  function selectCreated(data: ScenarioResponse): Promise<void> {
+    return refreshScenarios().then(() => setSelected(data.scenario.id));
+  }
+
   // Scenario management: create
-  function handleCreateScenario(name: string, description: string, basedOn: string | null) {
+  function handleCreateScenario(name: string, description: string, basedOnId: string | null) {
     setSaving(true);
-    let newScenario: Scenario;
-    if (basedOn) {
-      fetchJSON<ScenarioResponse>(`/api/scenarios/${basedOn}`)
-        .then((data) => {
-          newScenario = {
-            name,
-            description,
-            config: { ...data.scenario.config },
-            basedOn,
-            models: data.scenario.models.map((m) => ({ ...m, id: crypto.randomUUID() })),
-          };
-          return fetchJSON('/api/scenarios', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(newScenario),
-          });
-        })
-        .then(() => refreshScenarios().then(() => setSelected(name)))
-        .catch((err) => setError(err.message))
-        .finally(() => setSaving(false));
-    } else {
-      newScenario = {
-        name,
-        description,
-        config: { startYear: currentYear, endYear: currentYear + 30, cpiRate: defaults?.cpiRate ?? 3, startingCashBalance: 0 },
-        basedOn: null,
-        models: [],
-      };
-      fetchJSON('/api/scenarios', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newScenario),
-      })
-        .then(() => refreshScenarios().then(() => setSelected(name)))
-        .catch((err) => setError(err.message))
-        .finally(() => setSaving(false));
-    }
+    const draft: Promise<Omit<Scenario, 'id'>> = basedOnId
+      ? fetchJSON<ScenarioResponse>(scenarioUrl(basedOnId)).then(({ scenario }) => ({
+          name,
+          description,
+          config: { ...scenario.config },
+          basedOn: scenario.name,
+          models: scenario.models.map((m) => ({ ...m, id: crypto.randomUUID() })),
+        }))
+      : Promise.resolve({
+          name,
+          description,
+          config: { startYear: currentYear, endYear: currentYear + 30, cpiRate: defaults?.cpiRate ?? 3, startingCashBalance: 0 },
+          basedOn: null,
+          models: [],
+        });
+    draft
+      .then((newScenario) =>
+        fetchJSON<ScenarioResponse>('/api/scenarios', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newScenario),
+        }),
+      )
+      .then(selectCreated)
+      .catch((err) => setError(err.message))
+      .finally(() => setSaving(false));
     setEditingModelId(null);
     setNewModel(null);
   }
 
   // Scenario management: duplicate
-  function handleDuplicateScenario(sourceName: string, newName: string) {
+  function handleDuplicateScenario(sourceId: string, newName: string) {
     setSaving(true);
-    fetchJSON(`/api/scenarios/${sourceName}/duplicate`, {
+    fetchJSON<ScenarioResponse>(`${scenarioUrl(sourceId)}/duplicate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: newName }),
     })
-      .then(() => refreshScenarios().then(() => setSelected(newName)))
+      .then(selectCreated)
       .catch((err) => setError(err.message))
       .finally(() => setSaving(false));
     setEditingModelId(null);
@@ -263,13 +271,13 @@ function App() {
   }
 
   // Scenario management: delete
-  function handleDeleteScenario(name: string) {
+  function handleDeleteScenario(id: string) {
     setSaving(true);
-    fetchJSON(`/api/scenarios/${name}`, { method: 'DELETE' })
+    fetchJSON(scenarioUrl(id), { method: 'DELETE' })
       .then(() =>
-        refreshScenarios().then((names) => {
-          if (names.length > 0) {
-            setSelected(names[0]);
+        refreshScenarios().then((list) => {
+          if (list.length > 0) {
+            setSelected(list[0].id);
           } else {
             setSelected(null);
             setDetail(null);
@@ -283,8 +291,8 @@ function App() {
   }
 
   // Scenario management: compare
-  function handleCompare(names: string[]) {
-    fetchJSON<CalculationOutput[]>(`/api/scenarios/compare?names=${names.map(encodeURIComponent).join(',')}`)
+  function handleCompare(ids: string[]) {
+    fetchJSON<CalculationOutput[]>(`/api/scenarios/compare?ids=${ids.map(encodeURIComponent).join(',')}`)
       .then((data) => {
         setCompareResults(data);
         setEditingModelId(null);
@@ -409,7 +417,7 @@ function App() {
                 <input
                   type="number"
                   defaultValue={detail.scenario.config.startingCashBalance ?? 0}
-                  key={`${selected}-cash`}
+                  key={`${detail.scenario.id}-cash`}
                   onBlur={(e) => {
                     const value = Number(e.target.value) || 0;
                     if (value !== (detail.scenario.config.startingCashBalance ?? 0)) {

@@ -116,6 +116,7 @@ export function calculate(scenario: Scenario): CalculationOutput {
   }
 
   return {
+    scenarioId: scenario.id,
     scenarioName: scenario.name,
     years,
     accountBalances: allAccountBalances,

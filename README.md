@@ -64,6 +64,13 @@ vizor/
 
 All data is stored as JSON files in the `data/` directory. Scenarios are saved in `data/scenarios/` and global defaults in `data/defaults.json`. No database is required.
 
+To try Vizor without touching your own scenarios, copy the folder and point the server at the copy with `VIZOR_DATA_DIR` (use an absolute path):
+
+```bash
+cp -R data /tmp/vizor-test-data
+VIZOR_DATA_DIR=/tmp/vizor-test-data npm run dev
+```
+
 ## Network Access
 
 Vizor has no login, so by default the backend only accepts connections from your own computer, and only from the Vizor client's own pages. These environment variables change that:

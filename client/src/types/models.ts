@@ -107,6 +107,7 @@ export interface ScenarioConfig {
 }
 
 export interface Scenario {
+  id: string; // Storage key: unique, assigned by the server, never changes on rename
   name: string;
   description: string;
   config: ScenarioConfig;
@@ -114,7 +115,14 @@ export interface Scenario {
   models: Model[];
 }
 
+/** Entry in the scenario list. */
+export interface ScenarioSummary {
+  id: string;
+  name: string;
+}
+
 export interface CalculationOutput {
+  scenarioId: string;
   scenarioName: string;
   years: YearData[];
   accountBalances: AccountBalanceYear[];
