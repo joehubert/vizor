@@ -64,6 +64,17 @@ vizor/
 
 All data is stored as JSON files in the `data/` directory. Scenarios are saved in `data/scenarios/` and global defaults in `data/defaults.json`. No database is required.
 
+## Network Access
+
+Vizor has no login, so by default the backend only accepts connections from your own computer, and only from the Vizor client's own pages. These environment variables change that:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `HOST` | `127.0.0.1` | Network address the backend listens on |
+| `CLIENT_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list of client addresses allowed to use the API. Set this if the client runs on another port. |
+
+> **Warning:** Anyone who can reach Vizor can read and change your financial data. Do not expose it beyond localhost, either by changing `HOST` or by running the client with Vite's `--host` option, without adding authentication first.
+
 ## Tech Stack
 
 - **Frontend:** React 19, TypeScript, Recharts, Vite
