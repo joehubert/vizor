@@ -71,7 +71,7 @@ Vizor has no login, so by default the backend only accepts connections from your
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `HOST` | `127.0.0.1` | Network address the backend listens on |
-| `CLIENT_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list of client addresses allowed to use the API. Set this if the client runs on another port. |
+| `CLIENT_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated list of client addresses allowed to use the API. Set this if the client runs on another port or under another host name. |
 
 > **Warning:** Anyone who can reach Vizor can read and change your financial data. Do not expose it beyond localhost, either by changing `HOST` or by running the client with Vite's `--host` option, without adding authentication first.
 
