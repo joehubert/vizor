@@ -24,6 +24,7 @@ vizor/
 │   │   ├── routes/
 │   │   │   ├── scenarios.ts      # CRUD for scenario files
 │   │   │   └── defaults.ts       # Read/update defaults
+│   │   ├── validation.ts         # Rules for scenarios and defaults
 │   │   ├── engine/
 │   │   │   ├── calculator.ts     # Main calculation engine
 │   │   │   ├── models/           # Per-model-type calculation logic
@@ -93,18 +94,18 @@ vizor/
 4. Backend returns both the raw scenario (for editing) and the calculated output (for display)
 5. Frontend renders charts from the calculated output and forms from the raw scenario
 6. When the user edits a model, frontend sends `PUT /api/scenarios/:id` with the updated scenario
-7. Backend writes the updated JSON and returns recalculated output
+7. Backend validates the scenario, writes the updated JSON and returns recalculated output
 
 ### API Endpoints
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/api/defaults` | Return defaults.json |
-| PUT | `/api/defaults` | Update defaults.json |
+| PUT | `/api/defaults` | Update defaults.json. Returns 400 if a value is invalid |
 | GET | `/api/scenarios` | List every scenario as `{ id, name }` |
-| GET | `/api/scenarios/:id` | Return scenario + calculated output |
-| POST | `/api/scenarios` | Create new scenario. The server assigns the id. Returns 409 if the name is in use |
-| PUT | `/api/scenarios/:id` | Update or rename scenario, return recalculated output. Returns 409 if the new name is in use |
+| GET | `/api/scenarios/:id` | Return scenario + calculated output + `problems`. Returns 422 if the file can't be read or calculated |
+| POST | `/api/scenarios` | Create new scenario. The server assigns the id. Returns 400 if a value is invalid, 409 if the name is in use |
+| PUT | `/api/scenarios/:id` | Update or rename scenario, return recalculated output. Returns 400 if an edit is invalid, 409 if the new name is in use |
 | DELETE | `/api/scenarios/:id` | Delete scenario |
 | POST | `/api/scenarios/:id/duplicate` | Duplicate a scenario with new model ids. Returns 409 if the name is in use |
 | GET | `/api/scenarios/compare?ids=a,b,c` | Return calculated output for multiple scenarios |

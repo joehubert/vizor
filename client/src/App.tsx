@@ -10,20 +10,11 @@ import TemplatePicker from './components/ModelForms/TemplatePicker';
 import ScenarioManager from './components/ScenarioManager/ScenarioManager';
 import ScenarioCompareView from './components/ScenarioManager/ScenarioCompareView';
 import SettingsModal from './components/Settings/SettingsModal';
+import { fetchJSON } from './utils/api';
 import { scenarioUrl } from './utils/scenarios';
 import './App.css';
 
 const currentYear = new Date().getFullYear();
-
-async function fetchJSON<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, options);
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error((body as { error?: string }).error || `Request failed (${res.status})`);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json();
-}
 
 function createNewModel(type: ModelType, defaults: Defaults, scenarioEndYear: number): Model {
   const id = crypto.randomUUID();
@@ -144,6 +135,7 @@ function App() {
   function saveScenario(updatedModels: Model[]) {
     if (!detail) return;
     setSaving(true);
+    setError(null);
     const updatedScenario = { ...detail.scenario, models: updatedModels };
     fetchJSON<ScenarioResponse>(scenarioUrl(detail.scenario.id), {
       method: 'PUT',
@@ -160,9 +152,10 @@ function App() {
   }
 
   // Save updated scenario config to server and refresh
-  function saveConfig(updatedConfig: ScenarioConfig) {
+  function saveConfig(updatedConfig: ScenarioConfig, onFailure: () => void) {
     if (!detail) return;
     setSaving(true);
+    setError(null);
     const updatedScenario = { ...detail.scenario, config: updatedConfig };
     fetchJSON<ScenarioResponse>(scenarioUrl(detail.scenario.id), {
       method: 'PUT',
@@ -170,7 +163,10 @@ function App() {
       body: JSON.stringify(updatedScenario),
     })
       .then(showSaved)
-      .catch((err) => setError(err.message))
+      .catch((err) => {
+        setError(err.message);
+        onFailure();
+      })
       .finally(() => setSaving(false));
   }
 
@@ -368,6 +364,18 @@ function App() {
         </div>
       )}
 
+      {!compareResults && detail && detail.problems.length > 0 && (
+        <div className="notice-banner">
+          <p>
+            This scenario was saved with values Vizor no longer accepts. Its results haven&apos;t
+            changed and you can still edit everything else, but please correct:
+          </p>
+          <ul>
+            {detail.problems.map((problem, i) => <li key={i}>{problem}</li>)}
+          </ul>
+        </div>
+      )}
+
       {loading && (
         <div className="loading-container">
           <div className="spinner" />
@@ -419,9 +427,13 @@ function App() {
                   defaultValue={detail.scenario.config.startingCashBalance ?? 0}
                   key={`${detail.scenario.id}-cash`}
                   onBlur={(e) => {
-                    const value = Number(e.target.value) || 0;
-                    if (value !== (detail.scenario.config.startingCashBalance ?? 0)) {
-                      saveConfig({ ...detail.scenario.config, startingCashBalance: value });
+                    const input = e.target;
+                    const value = Number(input.value) || 0;
+                    const saved = detail.scenario.config.startingCashBalance ?? 0;
+                    if (value !== saved) {
+                      // Don't leave a value on screen that wasn't saved
+                      const restore = () => { input.value = String(saved); };
+                      saveConfig({ ...detail.scenario.config, startingCashBalance: value }, restore);
                     }
                   }}
                 />

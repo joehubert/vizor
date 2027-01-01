@@ -105,7 +105,9 @@ When clicking "Add Model", the user sees a grid or list of model types to choose
 
 ### Form Fields by Model Type
 
-Each form should have a "Save" and "Cancel" button. Fields with defaults should be pre-filled. Required fields should be validated before save.
+Each form should have a "Save" and "Cancel" button. Fields with defaults should be pre-filled. Required fields should be validated before save. If the server rejects a save, the error banner shows its message and the form stays open.
+
+When a scenario saved by an older version breaks the current rules, a notice above the sidebar and charts lists what to correct.
 
 #### Salary / Income
 | Field Label | Maps To | Default | Required |

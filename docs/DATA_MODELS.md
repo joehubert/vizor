@@ -18,6 +18,7 @@ interface ScenarioConfig {
   startYear: number;               // First year of projection
   endYear: number;                 // Last year of projection
   cpiRate: number;                 // Default annual inflation rate (percent), from defaults.json
+  startingCashBalance: number;     // Cash at the start of startYear. Default: 0
 }
 ```
 
@@ -212,8 +213,31 @@ interface Defaults {
   };
   retirementGrowthRate: number;    // Default: 6.0
   socialSecurityCOLA: number;      // Default: 2.5
+  negativeZoneColor?: string;      // Chart color below $0. Default: '#ef4444'
 }
 ```
+
+## Validation
+
+The server checks every scenario and defaults update before writing it, using the schemas in `server/src/validation.ts`. An invalid request gets a `400` with a readable `error` and the problems grouped by field in `details`, and nothing is written.
+
+| Value | Rule |
+|---|---|
+| Amounts, balances and starting cash | A number, 0 or more |
+| Rates | -100 to 100 |
+| `increaseRate` | -100 to 100 when `increaseType` is `percent`. Any number when it is `flat`, since it is dollars per year |
+| `taxRate`, `estimatedTaxRate` | 0 to 100 |
+| Loan `interestRate` | More than 0, up to 100. 0% is not supported yet |
+| `termYears` | A whole number from 1 to 50 |
+| Years | Whole numbers from 1900 to 2200, with `startYear` no later than `endYear` |
+| Scenario length | `endYear` at most 100 years after `startYear` |
+| `description` | At most 200 characters |
+
+Unknown fields are kept.
+
+**Older files.** A file saved before these rules existed still loads and calculates as before. The response lists anything that breaks a rule in `problems`, and the UI shows that list. An update is not rejected for a problem the stored file already has in a part that isn't being edited. Each model is one part, and switching it on or off doesn't count as an edit.
+
+**Unusable files.** A scenario that isn't valid JSON, or that would crash or stall the engine, returns `422` with the file name and reason. Missing or invalid values in `defaults.json` are replaced with built-in defaults when it is read.
 
 ## Calculation Output
 

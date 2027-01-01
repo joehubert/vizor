@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Defaults } from '../../types/models';
+import { fetchJSON } from '../../utils/api';
 import './SettingsModal.css';
 
 interface Props {
@@ -30,16 +31,12 @@ export default function SettingsModal({ defaults, onSave, onClose }: Props) {
   function handleSave() {
     setSaving(true);
     setError(null);
-    fetch('/api/defaults', {
+    fetchJSON<Defaults>('/api/defaults', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
     })
-      .then((r) => {
-        if (!r.ok) throw new Error('Failed to save defaults');
-        return r.json();
-      })
-      .then((updated: Defaults) => {
+      .then((updated) => {
         onSave(updated);
         onClose();
       })

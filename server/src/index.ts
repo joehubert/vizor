@@ -14,7 +14,12 @@ app.use('/api/scenarios', scenarioRoutes);
 app.use('/api/defaults', defaultRoutes);
 
 // Global error handler
-app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  // The JSON body parser reports malformed (400) and oversized (413) requests
+  if (err.status && err.status >= 400 && err.status < 500) {
+    res.status(err.status).json({ error: `Request could not be read: ${err.message}` });
+    return;
+  }
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });
 });
