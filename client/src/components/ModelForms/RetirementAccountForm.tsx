@@ -50,6 +50,11 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // The engine ignores an account before its balance year.
+  function startsBeforeBalance(schedule: Schedule): boolean {
+    return schedule.amount > 0 && schedule.startYear > 0 && schedule.startYear < form.balanceAsOfYear;
+  }
+
   function validate(): boolean {
     const errs: Record<string, string> = {};
     if (!form.description.trim()) errs.description = 'Required';
@@ -135,6 +140,9 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
             <div className="form-group">
               <label>Contributions start year</label>
               <input type="number" value={contrib.startYear || ''} onChange={(e) => setContrib({ ...contrib, startYear: Number(e.target.value) })} />
+              {startsBeforeBalance(contrib) && (
+                <div className="form-warning">This account's balance starts in {form.balanceAsOfYear}, so contributions before then are ignored.</div>
+              )}
               {errors.contribStartYear && <div className="form-error">{errors.contribStartYear}</div>}
             </div>
             <div className="form-group">
@@ -184,6 +192,9 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
             <div className="form-group">
               <label>Withdrawals start year</label>
               <input type="number" value={distrib.startYear || ''} onChange={(e) => setDistrib({ ...distrib, startYear: Number(e.target.value) })} />
+              {startsBeforeBalance(distrib) && (
+                <div className="form-warning">This account's balance starts in {form.balanceAsOfYear}, so withdrawals before then are ignored.</div>
+              )}
               {errors.distribStartYear && <div className="form-error">{errors.distribStartYear}</div>}
             </div>
             <div className="form-group">

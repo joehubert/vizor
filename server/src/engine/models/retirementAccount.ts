@@ -86,20 +86,19 @@ export interface RetirementAccountOutput {
 }
 
 /**
- * Pre-calculates all years for a retirement account, including any
- * pre-scenario years needed to forward-calculate the balance from
- * balanceAsOfYear to the scenario startYear.
+ * Pre-calculates every year of a retirement account, from balanceAsOfYear to
+ * the scenario endYear. Starting before the scenario carries the balance
+ * forward to its startYear. Starting after it leaves the earlier years without
+ * a result, because the account has no known balance yet.
  */
 export function calculateRetirementAccount(
   model: RetirementAccountModel,
-  scenarioStartYear: number,
   scenarioEndYear: number,
 ): RetirementAccountOutput {
   const yearResults = new Map<number, RetirementYearResult>();
-  const firstYear = Math.min(model.balanceAsOfYear, scenarioStartYear);
   let currentBalance = model.currentBalance;
 
-  for (let year = firstYear; year <= scenarioEndYear; year++) {
+  for (let year = model.balanceAsOfYear; year <= scenarioEndYear; year++) {
     const result = calculateYearBalance(model, year, currentBalance);
     yearResults.set(year, result);
     currentBalance = result.balanceRecord.endingBalance;

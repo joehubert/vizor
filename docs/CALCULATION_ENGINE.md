@@ -181,6 +181,8 @@ BALANCE OUTPUT:
 
 **Important edge cases:**
 - If `balanceAsOfYear` is before `startYear`, the engine must forward-calculate the balance from `balanceAsOfYear` to `startYear` before generating output. During these pre-scenario years, contributions and distributions still apply if their schedules overlap.
+- If `balanceAsOfYear` is after `startYear`, the account does not exist until `balanceAsOfYear`. Earlier years have no balance record and no contribution or distribution line items, even if a schedule covers them. `currentBalance` is the starting balance of `balanceAsOfYear`. A schedule that starts earlier still counts its increases from its own `startYear`. If `balanceAsOfYear` is after `endYear`, the account produces no output.
+- The opening balance is not taken from cash, so total wealth rises by that amount in `balanceAsOfYear`. If the money comes from cash, set `currentBalance` to 0 and enter a contribution instead.
 - Distribution amount is capped at `startingBalance + contributionAmount`. When insufficient funds for the planned distribution, the actual distribution equals the available balance; the account is depleted and no negative balance is produced. In later years of the schedule, distributions are 0 until contributions refill the account.
 - Growth is applied AFTER contributions and distributions for that year.
 
@@ -232,5 +234,6 @@ The calculation engine should be testable independently of the API or UI. Tests 
 - Retirement account: verify contributions appear as expenses and distributions as income
 - Mixed scenario: verify totals, yearly net, and cumulative net
 - Edge case: retirement account with balanceAsOfYear before scenario startYear
+- Edge case: retirement account with balanceAsOfYear after scenario startYear (no output before balanceAsOfYear)
 - Edge case: model with start/end years partially outside scenario range (should only produce output for overlapping years)
 - Disabled model: verify it produces no output

@@ -520,6 +520,63 @@ describe('Retirement account with balanceAsOfYear before scenario startYear', ()
   });
 });
 
+describe('Retirement account with balanceAsOfYear after scenario startYear', () => {
+  const config = { startYear: 2025, endYear: 2035, cpiRate: 3.0, startingCashBalance: 0 };
+  const account: RetirementAccountModel = {
+    id: 'ret-later',
+    type: 'retirement_account',
+    enabled: true,
+    description: 'Later Account',
+    currentBalance: 100000,
+    balanceAsOfYear: 2030,
+    growthRate: 10.0,
+    contributions: null,
+    distributions: null,
+  };
+
+  it('should have no balance before balanceAsOfYear and start it at currentBalance', () => {
+    const result = calculate(makeScenario({ config, models: [account] }));
+
+    expect(result.years).toHaveLength(11);
+    expect(result.accountBalances.map((b) => b.year)).toEqual([2030, 2031, 2032, 2033, 2034, 2035]);
+    expect(result.accountBalances[0].startingBalance).toBe(100000);
+    expect(result.accountBalances[0].endingBalance).toBeCloseTo(110000, 2);
+
+    const totals = new Map(result.years.map((y) => [y.year, y.totalInvestmentBalance]));
+    expect(totals.get(2029)).toBe(0);
+    expect(totals.get(2030)).toBeCloseTo(110000, 2);
+    expect(totals.get(2035)).toBeCloseTo(100000 * 1.1 ** 6, 2);
+  });
+
+  it('should ignore contributions and distributions before balanceAsOfYear', () => {
+    const schedule = { startYear: 2028, endYear: 2035, increaseType: 'flat' as const, increaseRate: 100 };
+    const model: RetirementAccountModel = {
+      ...account,
+      contributions: { ...schedule, amount: 5000 },
+      distributions: { ...schedule, amount: 2000, taxRate: 0 },
+    };
+    const result = calculate(makeScenario({ config, models: [model] }));
+
+    for (const year of result.years.filter((y) => y.year < 2030)) {
+      expect(year.incomes).toHaveLength(0);
+      expect(year.expenses).toHaveLength(0);
+      expect(year.cashOnHand).toBe(0);
+    }
+    // Increases still count from the schedule's own start year
+    const y2030 = result.years.find((y) => y.year === 2030)!;
+    expect(y2030.totalExpenses).toBe(5200);
+    expect(y2030.totalIncome).toBe(2200);
+    expect(y2030.totalInvestmentBalance).toBeCloseTo((100000 + 5200 - 2200) * 1.1, 2);
+  });
+
+  it('should produce nothing when balanceAsOfYear is after the scenario ends', () => {
+    const result = calculate(makeScenario({ config, models: [{ ...account, balanceAsOfYear: 2040 }] }));
+
+    expect(result.accountBalances).toHaveLength(0);
+    expect(result.years.every((y) => y.totalInvestmentBalance === 0)).toBe(true);
+  });
+});
+
 describe('Disabled models producing no output', () => {
   it('should not include disabled models in calculation', () => {
     const salary: SalaryModel = {

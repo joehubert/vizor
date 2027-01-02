@@ -192,6 +192,8 @@ Show calculated monthly and annual payment (same as mortgage).
 
 *Contribution and distribution sections should be collapsible. If a section is left empty, the schedule is null.
 
+If the contributions or withdrawals start year is before "Balance as of year", show a warning under that start year saying that the earlier years are ignored. The warning does not block saving.
+
 Hint for withdrawal tax field: "The portion of each withdrawal paid in taxes. The after-tax amount will be credited to income. Gross withdrawal still depletes the account balance."
 
 #### Social Security
