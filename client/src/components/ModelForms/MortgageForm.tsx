@@ -1,10 +1,11 @@
 import { useState, useMemo } from 'react';
-import type { MortgageModel } from '../../types/models';
+import type { MortgageModel, YearRef } from '../../types/models';
 import { formatDollars } from '../../utils/format';
+import YearInput from './YearInput';
 
 interface Props {
-  model: MortgageModel;
-  onSave: (model: MortgageModel) => void;
+  model: MortgageModel<YearRef>;
+  onSave: (model: MortgageModel<YearRef>) => void;
   onDelete?: () => void;
   onCancel: () => void;
 }
@@ -64,11 +65,7 @@ export default function MortgageForm({ model, onSave, onDelete, onCancel }: Prop
           <input type="number" value={form.termYears || ''} onChange={(e) => setForm({ ...form, termYears: Number(e.target.value) })} />
           {errors.termYears && <div className="form-error">{errors.termYears}</div>}
         </div>
-        <div className="form-group">
-          <label>Start year</label>
-          <input type="number" value={form.startYear || ''} onChange={(e) => setForm({ ...form, startYear: Number(e.target.value) })} />
-          {errors.startYear && <div className="form-error">{errors.startYear}</div>}
-        </div>
+        <YearInput label="Start year" value={form.startYear} error={errors.startYear} onChange={(startYear) => setForm({ ...form, startYear })} />
         {payment && (
           <div className="computed-display">
             <div><span className="computed-label">Monthly payment: </span><span className="computed-value">{formatDollars(payment.monthly)}</span></div>

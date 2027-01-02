@@ -23,10 +23,12 @@ vizor/
 │   │   ├── index.ts              # Express server entry point
 │   │   ├── routes/
 │   │   │   ├── scenarios.ts      # CRUD for scenario files
+│   │   │   ├── sharedYears.ts    # Shared named years and where they are used
 │   │   │   └── defaults.ts       # Read/update defaults
 │   │   ├── validation.ts         # Rules for scenarios and defaults
 │   │   ├── engine/
 │   │   │   ├── calculator.ts     # Main calculation engine
+│   │   │   ├── resolve.ts        # Replaces named years with their values
 │   │   │   ├── models/           # Per-model-type calculation logic
 │   │   │   │   ├── salary.ts
 │   │   │   │   ├── recurringExpense.ts
@@ -56,6 +58,7 @@ vizor/
 │   └── vite.config.ts
 ├── data/
 │   ├── defaults.json             # Global defaults (CPI, typical costs, etc.)
+│   ├── shared-years.json         # Named years shared by all scenarios (not in Git)
 │   └── scenarios/                # One .json file per scenario
 │       └── baseline.json         # Example/starter scenario
 ├── docs/                         # These spec documents
@@ -106,6 +109,8 @@ vizor/
 | GET | `/api/scenarios/:id` | Return scenario + calculated output + `problems`. Returns 422 if the file can't be read or calculated |
 | POST | `/api/scenarios` | Create new scenario. The server assigns the id. Returns 400 if a value is invalid, 409 if the name is in use |
 | PUT | `/api/scenarios/:id` | Update or rename scenario, return recalculated output. Returns 400 if an edit is invalid, 409 if the new name is in use |
+| GET | `/api/shared-years` | Return the shared years, and which scenarios use or override each |
+| PUT | `/api/scenarios/:id/years` | Update the shared years together with one scenario's own years and overrides. Returns 400 if that would break any scenario |
 | DELETE | `/api/scenarios/:id` | Delete scenario |
 | POST | `/api/scenarios/:id/duplicate` | Duplicate a scenario with new model ids. Returns 409 if the name is in use |
 | GET | `/api/scenarios/compare?ids=a,b,c` | Return calculated output for multiple scenarios |

@@ -30,7 +30,8 @@ export function numberError(text: string, min: number, max = Infinity): string |
   return max === Infinity ? `Must be ${min} or more.` : `Must be between ${min} and ${max}.`;
 }
 
-function yearError(text: string): string | null {
+/** Checks text typed into a year field. */
+export function yearError(text: string): string | null {
   return numberError(text, MIN_YEAR, MAX_YEAR)
     ?? (Number.isInteger(Number(text)) ? null : 'Must be a whole number.');
 }

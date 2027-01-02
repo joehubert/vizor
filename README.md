@@ -62,7 +62,7 @@ vizor/
 
 ## Data Storage
 
-All data is stored as JSON files in the `data/` directory. Scenarios are saved in `data/scenarios/` and global defaults in `data/defaults.json`. No database is required.
+All data is stored as JSON files in the `data/` directory. Scenarios are saved in `data/scenarios/` and global defaults in `data/defaults.json`. Named years shared by all scenarios are in `data/shared-years.json`. Git ignores that file and your scenarios, so back up both. No database is required.
 
 To try Vizor without touching your own scenarios, copy the folder and point the server at the copy with `VIZOR_DATA_DIR` (use an absolute path):
 

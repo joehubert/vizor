@@ -1,13 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import type { Scenario, ScenarioSummary, Defaults } from '../types.js';
-import { findDefaultsProblems, findFatalProblem, repairDefaults } from '../validation.js';
+import type { Scenario, ScenarioSummary, Defaults, YearVariable } from '../types.js';
+import { findDefaultsProblems, findFatalProblem, findSharedYearsProblems, repairDefaults } from '../validation.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.VIZOR_DATA_DIR || path.resolve(__dirname, '../../../data');
 const SCENARIOS_DIR = path.join(DATA_DIR, 'scenarios');
 const DEFAULTS_PATH = path.join(DATA_DIR, 'defaults.json');
+const SHARED_YEARS_PATH = path.join(DATA_DIR, 'shared-years.json');
 
 // Used for any default that is missing or unusable in defaults.json
 const FALLBACK_DEFAULTS: Defaults = {
@@ -25,10 +26,10 @@ const FALLBACK_DEFAULTS: Defaults = {
   negativeZoneColor: '#ef4444',
 };
 
-/** A scenario file that can't be opened. The message is meant for the user. */
-export class ScenarioFileError extends Error {
+/** A scenario or shared years file that can't be used. The message is meant for the user. */
+export class DataFileError extends Error {
   constructor(filePath: string, reason: string) {
-    super(`Can't open data/scenarios/${path.basename(filePath)}: ${reason}. Fix the file in a text editor or restore a backup.`);
+    super(`Can't open data/${path.relative(DATA_DIR, filePath)}: ${reason}. Fix the file in a text editor or restore a backup.`);
   }
 }
 
@@ -120,6 +121,26 @@ export function updateDefaults(defaults: Defaults): Defaults {
   return defaults;
 }
 
+/** The named years every scenario can use. There are none until the file exists. */
+export function getSharedYears(): YearVariable[] {
+  if (!fs.existsSync(SHARED_YEARS_PATH)) return [];
+  let years: unknown;
+  try {
+    years = JSON.parse(fs.readFileSync(SHARED_YEARS_PATH, 'utf-8'));
+  } catch {
+    throw new DataFileError(SHARED_YEARS_PATH, 'it is not valid JSON');
+  }
+  // Guessing at a damaged year would silently change every scenario's results
+  const problems = findSharedYearsProblems(years);
+  if (problems) throw new DataFileError(SHARED_YEARS_PATH, problems.messages.join('; '));
+  return years as YearVariable[];
+}
+
+export function saveSharedYears(years: YearVariable[]): void {
+  ensureDirectories();
+  writeJSON(SHARED_YEARS_PATH, years);
+}
+
 export function generateUniqueId(name: string): string {
   const files = indexScenarioFiles();
   return uniqueId(name, (id) => files.has(id));
@@ -133,6 +154,17 @@ export function listScenarios(): ScenarioSummary[] {
       // One unreadable file must not hide every other scenario
       console.error(`Failed to read scenario "${id}":`, err);
       return { id, name: id };
+    }
+  });
+}
+
+/** Every scenario that can be opened. */
+export function getReadableScenarios(): Scenario[] {
+  return [...indexScenarioFiles().keys()].flatMap((id) => {
+    try {
+      return getScenario(id) ?? [];
+    } catch {
+      return []; // listScenarios logs these, and opening one explains what is wrong
     }
   });
 }
@@ -153,11 +185,11 @@ export function getScenario(id: string): Scenario | null {
   try {
     scenario = JSON.parse(raw);
   } catch {
-    throw new ScenarioFileError(filePath, 'it is not valid JSON');
+    throw new DataFileError(filePath, 'it is not valid JSON');
   }
   const fatalProblem = findFatalProblem(scenario);
   if (fatalProblem) {
-    throw new ScenarioFileError(filePath, fatalProblem);
+    throw new DataFileError(filePath, fatalProblem);
   }
   // The file name decides the id. Older files have no id, and a file copied by
   // hand carries the id of its original.

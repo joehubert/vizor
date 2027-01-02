@@ -162,6 +162,12 @@ One of Vizor's most powerful features is the ability to compare different financ
 
 Once you have a baseline scenario you're happy with, use the **Duplicate** button to create a copy. Give it a meaningful name (e.g., "Early Retirement" or "Higher Savings Rate"). Then modify the copy — change model amounts, start/end years, or add/remove models — to represent an alternative plan.
 
+### Naming years
+
+Dates such as a retirement year usually affect several models. Click **+ Name a year** at the top of the sidebar to define one, such as "Joe retires" = 2032. Then open a model, choose that name in a year field, and optionally add or subtract years. A salary could end at "Joe retires" plus -1, with withdrawals starting at "Joe retires".
+
+A **shared** year is the same in every scenario, so changing it updates all of them. To test a different date in one scenario, duplicate the scenario, click **Edit years**, and tick **Use a different year in this scenario**. You can also name a year that only one scenario has.
+
 ### Comparing scenarios
 
 Click the **Compare** button and select 2–4 scenarios. The comparison view shows:

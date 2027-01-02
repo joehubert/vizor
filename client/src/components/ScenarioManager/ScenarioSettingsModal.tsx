@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Scenario, ScenarioSummary } from '../../types/models';
+import type { Scenario, ScenarioSummary, YearVariable } from '../../types/models';
 import {
   isNameTaken,
   MAX_DESCRIPTION,
@@ -7,11 +7,14 @@ import {
   numberError,
   yearRangeErrors,
 } from '../../utils/scenarios';
+import { resolveModel } from '../../utils/years';
 import './ScenarioManager.css';
 
 interface Props {
   scenario: Scenario;
   scenarios: ScenarioSummary[];
+  /** The named years this scenario uses, with their values. */
+  years: YearVariable[];
   saving: boolean;
   onSave: (updated: Scenario) => Promise<void>;
   onClose: () => void;
@@ -31,7 +34,7 @@ function toFields({ name, description, config }: Scenario) {
 
 type Fields = ReturnType<typeof toFields>;
 
-export default function ScenarioSettingsModal({ scenario, scenarios, saving, onSave, onClose }: Props) {
+export default function ScenarioSettingsModal({ scenario, scenarios, years: namedYears, saving, onSave, onClose }: Props) {
   // Only the edits are stored, so a save that finishes while this is open
   // shows up here instead of being undone
   const [edits, setEdits] = useState<Partial<Fields>>({});
@@ -62,7 +65,11 @@ export default function ScenarioSettingsModal({ scenario, scenarios, saving, onS
 
   const outside = years.startYear || years.endYear
     ? []
-    : modelsOutsideRange(scenario.models, Number(form.startYear), Number(form.endYear));
+    : modelsOutsideRange(
+      scenario.models.map((model) => resolveModel(model, namedYears)),
+      Number(form.startYear),
+      Number(form.endYear),
+    );
 
   function handleSave() {
     const config = { ...scenario.config };
