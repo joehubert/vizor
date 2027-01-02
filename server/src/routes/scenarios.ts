@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import {
   deleteScenario,
   generateUniqueId,
@@ -7,9 +7,11 @@ import {
   isNameTaken,
   listScenarios,
   saveScenario,
+  ScenarioFileError,
 } from '../data/fileStore.js';
 import { calculate } from '../engine/calculator.js';
 import type { Scenario } from '../types.js';
+import { findScenarioProblems, validationError } from '../validation.js';
 
 const router = Router();
 
@@ -22,13 +24,33 @@ function nameTakenError(name: string) {
   return { error: `A scenario named "${name}" already exists. Choose a different name.` };
 }
 
+/**
+ * A scenario with its results, plus anything in it that breaks the current
+ * rules. Only files saved before those rules existed have such problems.
+ */
+function toResponse(scenario: Scenario) {
+  return {
+    scenario,
+    calculated: calculate(scenario),
+    problems: findScenarioProblems(scenario)?.messages ?? [],
+  };
+}
+
+function sendError(res: Response, err: unknown, message: string) {
+  console.error(`${message}:`, err);
+  if (err instanceof ScenarioFileError) {
+    res.status(422).json({ error: err.message });
+    return;
+  }
+  res.status(500).json({ error: message });
+}
+
 // List the id and name of every scenario
 router.get('/', (_req, res) => {
   try {
     res.json(listScenarios());
   } catch (err) {
-    console.error('Failed to list scenarios:', err);
-    res.status(500).json({ error: 'Failed to list scenarios' });
+    sendError(res, err, 'Failed to list scenarios');
   }
 });
 
@@ -48,8 +70,7 @@ router.get('/compare', (req, res) => {
     }).filter(Boolean);
     res.json(results);
   } catch (err) {
-    console.error('Failed to compare scenarios:', err);
-    res.status(500).json({ error: 'Failed to compare scenarios' });
+    sendError(res, err, 'Failed to compare scenarios');
   }
 });
 
@@ -61,11 +82,9 @@ router.get('/:id', (req, res) => {
       res.status(404).json({ error: 'Scenario not found' });
       return;
     }
-    const calculated = calculate(scenario);
-    res.json({ scenario, calculated });
+    res.json(toResponse(scenario));
   } catch (err) {
-    console.error('Failed to get scenario:', err);
-    res.status(500).json({ error: 'Failed to load scenario' });
+    sendError(res, err, 'Failed to load scenario');
   }
 });
 
@@ -82,12 +101,16 @@ router.post('/', (req, res) => {
       return;
     }
     const scenario: Scenario = { ...req.body, id: generateUniqueId(name), name };
-    const calculated = calculate(scenario);
+    const problems = findScenarioProblems(scenario);
+    if (problems) {
+      res.status(400).json(validationError(problems));
+      return;
+    }
+    const response = toResponse(scenario);
     saveScenario(scenario.id, scenario);
-    res.status(201).json({ scenario, calculated });
+    res.status(201).json(response);
   } catch (err) {
-    console.error('Failed to create scenario:', err);
-    res.status(500).json({ error: 'Failed to create scenario' });
+    sendError(res, err, 'Failed to create scenario');
   }
 });
 
@@ -112,12 +135,16 @@ router.put('/:id', (req, res) => {
       return;
     }
     const scenario: Scenario = { ...req.body, id: existing.id, name };
-    const calculated = calculate(scenario);
+    const problems = findScenarioProblems(scenario, existing);
+    if (problems) {
+      res.status(400).json(validationError(problems));
+      return;
+    }
+    const response = toResponse(scenario);
     saveScenario(scenario.id, scenario);
-    res.json({ scenario, calculated });
+    res.json(response);
   } catch (err) {
-    console.error('Failed to update scenario:', err);
-    res.status(500).json({ error: 'Failed to update scenario' });
+    sendError(res, err, 'Failed to update scenario');
   }
 });
 
@@ -131,8 +158,7 @@ router.delete('/:id', (req, res) => {
     }
     res.status(204).send();
   } catch (err) {
-    console.error('Failed to delete scenario:', err);
-    res.status(500).json({ error: 'Failed to delete scenario' });
+    sendError(res, err, 'Failed to delete scenario');
   }
 });
 
@@ -156,12 +182,13 @@ router.post('/:id/duplicate', (req, res) => {
       basedOn: original.name,
     };
     duplicate.models = duplicate.models.map((model) => ({ ...model, id: randomUUID() }));
-    const calculated = calculate(duplicate);
+    // Everything but the name comes from a stored file, so an older file's
+    // problems are copied and reported rather than blocking the copy
+    const response = toResponse(duplicate);
     saveScenario(duplicate.id, duplicate);
-    res.status(201).json({ scenario: duplicate, calculated });
+    res.status(201).json(response);
   } catch (err) {
-    console.error('Failed to duplicate scenario:', err);
-    res.status(500).json({ error: 'Failed to duplicate scenario' });
+    sendError(res, err, 'Failed to duplicate scenario');
   }
 });
 

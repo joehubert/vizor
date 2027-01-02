@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDefaults, updateDefaults } from '../data/fileStore.js';
+import { findDefaultsProblems, validationError } from '../validation.js';
 
 const router = Router();
 
@@ -15,6 +16,11 @@ router.get('/', (_req, res) => {
 
 router.put('/', (req, res) => {
   try {
+    const problems = findDefaultsProblems(req.body);
+    if (problems) {
+      res.status(400).json(validationError(problems));
+      return;
+    }
     const updated = updateDefaults(req.body);
     res.json(updated);
   } catch (err) {

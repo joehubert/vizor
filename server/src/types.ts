@@ -135,4 +135,5 @@ export interface Defaults {
   };
   retirementGrowthRate: number;
   socialSecurityCOLA: number;
+  negativeZoneColor?: string;
 }

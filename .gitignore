@@ -49,3 +49,6 @@ Thumbs.db
 
 # Ignore scenario JSON files
 data/scenarios/*.json
+
+# Left behind if Vizor stops while saving
+data/**/*.tmp

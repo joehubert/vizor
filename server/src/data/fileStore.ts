@@ -2,11 +2,45 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Scenario, ScenarioSummary, Defaults } from '../types.js';
+import { findDefaultsProblems, findFatalProblem, repairDefaults } from '../validation.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.VIZOR_DATA_DIR || path.resolve(__dirname, '../../../data');
 const SCENARIOS_DIR = path.join(DATA_DIR, 'scenarios');
 const DEFAULTS_PATH = path.join(DATA_DIR, 'defaults.json');
+
+// Used for any default that is missing or unusable in defaults.json
+const FALLBACK_DEFAULTS: Defaults = {
+  cpiRate: 3,
+  estimatedTaxRate: 25,
+  typicalCosts: {
+    utilities: 6000,
+    householdExpenses: 12000,
+    autoInsurance: 2400,
+    healthInsurance: 8000,
+    homeownersInsurance: 2000,
+  },
+  retirementGrowthRate: 6,
+  socialSecurityCOLA: 2.5,
+  negativeZoneColor: '#ef4444',
+};
+
+/** A scenario file that can't be opened. The message is meant for the user. */
+export class ScenarioFileError extends Error {
+  constructor(filePath: string, reason: string) {
+    super(`Can't open data/scenarios/${path.basename(filePath)}: ${reason}. Fix the file in a text editor or restore a backup.`);
+  }
+}
+
+/**
+ * Replaces the file in one step, so a crash part-way through a write can't
+ * leave it truncated.
+ */
+function writeJSON(filePath: string, data: unknown): void {
+  const tempPath = `${filePath}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2));
+  fs.renameSync(tempPath, filePath);
+}
 
 function ensureDirectories(): void {
   if (!fs.existsSync(SCENARIOS_DIR)) {
@@ -67,12 +101,22 @@ function findScenarioPath(id: string): string | null {
 }
 
 export function getDefaults(): Defaults {
-  const raw = fs.readFileSync(DEFAULTS_PATH, 'utf-8');
-  return JSON.parse(raw);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(DEFAULTS_PATH, 'utf-8'));
+  } catch (err) {
+    console.error('Failed to read defaults.json, using built-in defaults:', err);
+    return structuredClone(FALLBACK_DEFAULTS);
+  }
+  const problems = findDefaultsProblems(raw);
+  if (problems) {
+    console.error('Replacing unusable values from defaults.json:', problems.messages.join('; '));
+  }
+  return repairDefaults(raw, FALLBACK_DEFAULTS);
 }
 
 export function updateDefaults(defaults: Defaults): Defaults {
-  fs.writeFileSync(DEFAULTS_PATH, JSON.stringify(defaults, null, 2));
+  writeJSON(DEFAULTS_PATH, defaults);
   return defaults;
 }
 
@@ -105,7 +149,16 @@ export function getScenario(id: string): Scenario | null {
     return null;
   }
   const raw = fs.readFileSync(filePath, 'utf-8');
-  const scenario = JSON.parse(raw) as Scenario;
+  let scenario: Scenario;
+  try {
+    scenario = JSON.parse(raw);
+  } catch {
+    throw new ScenarioFileError(filePath, 'it is not valid JSON');
+  }
+  const fatalProblem = findFatalProblem(scenario);
+  if (fatalProblem) {
+    throw new ScenarioFileError(filePath, fatalProblem);
+  }
   // The file name decides the id. Older files have no id, and a file copied by
   // hand carries the id of its original.
   scenario.id = id;
@@ -123,7 +176,7 @@ export function saveScenario(id: string, scenario: Scenario): void {
     throw new Error(`Invalid scenario id: ${id}`);
   }
   const filePath = findScenarioPath(id) ?? path.join(SCENARIOS_DIR, `${id}.json`);
-  fs.writeFileSync(filePath, JSON.stringify({ ...scenario, id }, null, 2));
+  writeJSON(filePath, { ...scenario, id });
 }
 
 export function deleteScenario(id: string): boolean {

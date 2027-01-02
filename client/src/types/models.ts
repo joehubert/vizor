@@ -176,4 +176,6 @@ export interface Defaults {
 export interface ScenarioResponse {
   scenario: Scenario;
   calculated: CalculationOutput;
+  /** Values in an older file that break the current rules. Empty for valid scenarios. */
+  problems: string[];
 }

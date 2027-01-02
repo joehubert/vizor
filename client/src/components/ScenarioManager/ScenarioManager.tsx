@@ -173,6 +173,7 @@ export default function ScenarioManager({
               <input
                 className="sc-input"
                 type="text"
+                maxLength={200}
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
                 placeholder="Optional description"
