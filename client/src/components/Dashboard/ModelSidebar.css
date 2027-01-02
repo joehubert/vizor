@@ -95,6 +95,9 @@
 }
 
 .model-item-type {
+  max-width: 170px;
+  overflow: hidden;
+  text-align: left;
   font-size: 0.7rem;
   color: #999;
 }
@@ -132,4 +135,44 @@
 
 .add-model-btn:hover {
   background: #0052a3;
+}
+
+.year-list {
+  margin: 0 0 0.25rem;
+  padding: 0 0.3rem;
+  list-style: none;
+  font-size: 0.8rem;
+  color: #1a1a2e;
+}
+
+.year-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.1rem 0;
+}
+
+.year-list-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.year-list-own {
+  color: #92600a;
+}
+
+.edit-years-btn {
+  margin-bottom: 0.4rem;
+  align-self: flex-start;
+  padding: 0.1rem 0.3rem;
+  border: none;
+  background: none;
+  color: #0066cc;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.edit-years-btn:hover {
+  text-decoration: underline;
 }

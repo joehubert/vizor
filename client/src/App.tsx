@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import type { ScenarioResponse, ScenarioConfig, Defaults, Model, ModelType, Scenario, ScenarioSummary, CalculationOutput } from './types/models';
+import type { ScenarioResponse, ScenarioConfig, Defaults, StoredModel, ModelType, Scenario, ScenarioSummary, CalculationOutput } from './types/models';
 import OverviewLineChart from './components/Charts/OverviewLineChart';
 import StackedBarChart from './components/Charts/StackedBarChart';
 import InvestmentBalanceChart from './components/Charts/InvestmentBalanceChart';
@@ -9,15 +9,17 @@ import ModelFormPanel from './components/ModelForms/ModelFormPanel';
 import TemplatePicker from './components/ModelForms/TemplatePicker';
 import ScenarioManager, { type NewScenario } from './components/ScenarioManager/ScenarioManager';
 import ScenarioSettingsModal from './components/ScenarioManager/ScenarioSettingsModal';
+import YearsModal, { type YearsUpdate } from './components/ScenarioManager/YearsModal';
 import ScenarioCompareView from './components/ScenarioManager/ScenarioCompareView';
 import SettingsModal from './components/Settings/SettingsModal';
 import { fetchJSON } from './utils/api';
 import { scenarioUrl } from './utils/scenarios';
+import { YearsContext } from './utils/years';
 import './App.css';
 
 const currentYear = new Date().getFullYear();
 
-function createNewModel(type: ModelType, defaults: Defaults, scenarioEndYear: number): Model {
+function createNewModel(type: ModelType, defaults: Defaults, scenarioEndYear: number): StoredModel {
   // Keeps the start from landing after the end if the scenario is in the past
   const startYear = Math.min(currentYear, scenarioEndYear);
   const id = crypto.randomUUID();
@@ -54,7 +56,7 @@ function App() {
 
   // Form state
   const [editingModelId, setEditingModelId] = useState<string | null>(null);
-  const [newModel, setNewModel] = useState<Model | null>(null);
+  const [newModel, setNewModel] = useState<StoredModel | null>(null);
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
 
   // View state
@@ -70,6 +72,7 @@ function App() {
   // Settings state
   const [showSettings, setShowSettings] = useState(false);
   const [showScenarioSettings, setShowScenarioSettings] = useState(false);
+  const [showYears, setShowYears] = useState(false);
 
   // Load scenarios and defaults on mount
   useEffect(() => {
@@ -135,21 +138,30 @@ function App() {
     setChartEndYear(years.at(-1)!.year);
   }, [detail]);
 
-  // Save a scenario to the server and show the recalculated result
-  function putScenario(updated: Scenario): Promise<void> {
+  // Save to the server and show the recalculated result
+  function put(url: string, body: unknown): Promise<void> {
     setSaving(true);
     setError(null);
-    return fetchJSON<ScenarioResponse>(scenarioUrl(updated.id), {
+    return fetchJSON<ScenarioResponse>(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updated),
+      body: JSON.stringify(body),
     })
       .then(showSaved)
       .finally(() => setSaving(false));
   }
 
+  function putScenario(updated: Scenario): Promise<void> {
+    return put(scenarioUrl(updated.id), updated);
+  }
+
+  // Save the named years dialog, which shows its own errors
+  function handleSaveYears(id: string, update: YearsUpdate): Promise<void> {
+    return put(`${scenarioUrl(id)}/years`, update);
+  }
+
   // Save updated models
-  function saveScenario(updatedModels: Model[]) {
+  function saveScenario(updatedModels: StoredModel[]) {
     if (!detail) return;
     putScenario({ ...detail.scenario, models: updatedModels })
       .then(() => {
@@ -194,10 +206,10 @@ function App() {
   }
 
   // Save edited or new model
-  function handleSaveModel(model: Model) {
+  function handleSaveModel(model: StoredModel) {
     if (!detail) return;
     const existing = detail.scenario.models.find((m) => m.id === model.id);
-    let updatedModels: Model[];
+    let updatedModels: StoredModel[];
     if (existing) {
       updatedModels = detail.scenario.models.map((m) => (m.id === model.id ? model : m));
     } else {
@@ -235,6 +247,9 @@ function App() {
           config: { ...scenario.config },
           basedOn: scenario.name,
           models: scenario.models.map((m) => ({ ...m, id: crypto.randomUUID() })),
+          // Year ids stay the same, so the copied models still refer to them
+          yearVariables: scenario.yearVariables,
+          yearOverrides: scenario.yearOverrides,
         }))
       : Promise.resolve({
           name,
@@ -409,6 +424,9 @@ function App() {
         <div className="main-content">
           <ModelSidebar
             models={detail.scenario.models}
+            years={detail.calculated.namedYears}
+            overriddenYearIds={Object.keys(detail.scenario.yearOverrides ?? {})}
+            onEditYears={() => setShowYears(true)}
             selectedModelId={editingModelId}
             onSelectModel={(id) => {
               setEditingModelId(id);
@@ -518,19 +536,21 @@ function App() {
           </div>
 
           {editingModel && (
-            <ModelFormPanel
-              key={editingModel.id}
-              model={editingModel}
-              defaults={scenarioDefaults}
-              scenarioEndYear={detail.scenario.config.endYear}
-              isNew={newModel !== null}
-              onSave={handleSaveModel}
-              onDelete={handleDeleteModel}
-              onCancel={() => {
-                setEditingModelId(null);
-                setNewModel(null);
-              }}
-            />
+            <YearsContext value={detail.calculated.namedYears}>
+              <ModelFormPanel
+                key={editingModel.id}
+                model={editingModel}
+                defaults={scenarioDefaults}
+                scenarioEndYear={detail.scenario.config.endYear}
+                isNew={newModel !== null}
+                onSave={handleSaveModel}
+                onDelete={handleDeleteModel}
+                onCancel={() => {
+                  setEditingModelId(null);
+                  setNewModel(null);
+                }}
+              />
+            </YearsContext>
           )}
         </div>
       )}
@@ -562,9 +582,19 @@ function App() {
         <ScenarioSettingsModal
           scenario={detail.scenario}
           scenarios={scenarios}
+          years={detail.calculated.namedYears}
           saving={saving}
           onSave={handleSaveSettings}
           onClose={() => setShowScenarioSettings(false)}
+        />
+      )}
+
+      {showYears && detail && (
+        <YearsModal
+          scenario={detail.scenario}
+          saving={saving}
+          onSave={(update) => handleSaveYears(detail.scenario.id, update)}
+          onClose={() => setShowYears(false)}
         />
       )}
 

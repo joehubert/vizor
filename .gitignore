@@ -52,3 +52,6 @@ data/scenarios/*.json
 
 # Left behind if Vizor stops while saving
 data/**/*.tmp
+
+# Named years shared by all scenarios
+data/shared-years.json

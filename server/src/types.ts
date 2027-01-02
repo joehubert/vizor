@@ -12,6 +12,18 @@ export type ModelType =
 
 export type IncreaseType = 'percent' | 'flat';
 
+/** A year with a name, such as "Joe retires", that models can refer to. */
+export interface YearVariable {
+  id: string;
+  name: string;
+  value: number;
+}
+
+/** A literal year, or a named year plus an optional number of years. */
+export type YearRef = number | { var: string; offset?: number }; // var is a YearVariable id
+
+// Y is the type of the years that can be named. Models are stored with YearRef
+// and calculated with number, after the references are looked up.
 export interface ModelBase {
   id: string;
   type: ModelType;
@@ -19,87 +31,90 @@ export interface ModelBase {
   description: string;
 }
 
-export interface SalaryModel extends ModelBase {
+export interface SalaryModel<Y = number> extends ModelBase {
   type: 'salary';
   amount: number;
-  startYear: number;
-  endYear: number;
+  startYear: Y;
+  endYear: Y;
   increaseType: IncreaseType;
   increaseRate: number;
 }
 
-export interface RecurringExpenseModel extends ModelBase {
+export interface RecurringExpenseModel<Y = number> extends ModelBase {
   type: 'recurring_expense';
   amount: number;
-  startYear: number;
-  endYear: number;
+  startYear: Y;
+  endYear: Y;
   increaseType: IncreaseType;
   increaseRate: number;
 }
 
-export interface OneTimeExpenseModel extends ModelBase {
+export interface OneTimeExpenseModel<Y = number> extends ModelBase {
   type: 'onetime_expense';
   amount: number;
-  year: number;
+  year: Y;
 }
 
-export interface OneTimeIncomeModel extends ModelBase {
+export interface OneTimeIncomeModel<Y = number> extends ModelBase {
   type: 'onetime_income';
   amount: number;
-  year: number;
+  year: Y;
 }
 
-export interface MortgageModel extends ModelBase {
+export interface MortgageModel<Y = number> extends ModelBase {
   type: 'mortgage';
   loanAmount: number;
   interestRate: number;
   termYears: number;
-  startYear: number;
+  startYear: Y;
 }
 
-export interface CarLoanModel extends ModelBase {
+export interface CarLoanModel<Y = number> extends ModelBase {
   type: 'car_loan';
   loanAmount: number;
   interestRate: number;
   termYears: number;
-  startYear: number;
+  startYear: Y;
 }
 
-export interface Schedule {
+export interface Schedule<Y = number> {
   amount: number;
-  startYear: number;
-  endYear: number;
+  startYear: Y;
+  endYear: Y;
   increaseType: IncreaseType;
   increaseRate: number;
   taxRate?: number;
 }
 
-export interface RetirementAccountModel extends ModelBase {
+export interface RetirementAccountModel<Y = number> extends ModelBase {
   type: 'retirement_account';
   currentBalance: number;
   balanceAsOfYear: number;
   growthRate: number;
-  contributions: Schedule | null;
-  distributions: Schedule | null;
+  contributions: Schedule<Y> | null;
+  distributions: Schedule<Y> | null;
 }
 
-export interface SocialSecurityModel extends ModelBase {
+export interface SocialSecurityModel<Y = number> extends ModelBase {
   type: 'social_security';
   annualBenefit: number;
-  startYear: number;
-  endYear: number;
+  startYear: Y;
+  endYear: Y;
   increaseRate: number;
 }
 
-export type Model =
-  | SalaryModel
-  | RecurringExpenseModel
-  | OneTimeExpenseModel
-  | OneTimeIncomeModel
-  | MortgageModel
-  | CarLoanModel
-  | RetirementAccountModel
-  | SocialSecurityModel;
+export type Model<Y = number> =
+  | SalaryModel<Y>
+  | RecurringExpenseModel<Y>
+  | OneTimeExpenseModel<Y>
+  | OneTimeIncomeModel<Y>
+  | MortgageModel<Y>
+  | CarLoanModel<Y>
+  | RetirementAccountModel<Y>
+  | SocialSecurityModel<Y>;
+
+/** A model as saved and edited, where years can be references. */
+export type StoredModel = Model<YearRef>;
 
 export interface ScenarioConfig {
   startYear: number;
@@ -114,7 +129,11 @@ export interface Scenario {
   description: string;
   config: ScenarioConfig;
   basedOn: string | null;
-  models: Model[];
+  models: StoredModel[];
+  /** Named years that only this scenario has. */
+  yearVariables?: YearVariable[];
+  /** This scenario's own value for a shared year, by the shared year's id. */
+  yearOverrides?: Record<string, number>;
 }
 
 /** Entry in the scenario list. */

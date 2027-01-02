@@ -209,3 +209,26 @@
 .btn-delete:hover {
   background: #fff5f5;
 }
+
+/* Year fields */
+.form-group .year-source {
+  margin-bottom: 0.35rem;
+}
+
+.year-offset {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.form-group .year-offset input {
+  width: 4.5rem;
+  flex-shrink: 0;
+}
+
+.year-result {
+  color: #1a1a2e;
+  font-weight: 500;
+}

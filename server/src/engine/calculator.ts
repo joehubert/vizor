@@ -1,5 +1,6 @@
-import type { Scenario, Model } from '../types.js';
+import type { Scenario, Model, YearVariable } from '../types.js';
 import type { CalculationOutput, YearData, LineItem, AccountBalanceYear } from './types.js';
+import { namedYears, resolveModels } from './resolve.js';
 import { calculateSalary } from './models/salary.js';
 import { calculateRecurringExpense } from './models/recurringExpense.js';
 import { calculateOneTimeExpense } from './models/onetimeExpense.js';
@@ -48,10 +49,12 @@ function getModelLineItems(
   }
 }
 
-export function calculate(scenario: Scenario): CalculationOutput {
+/** Throws UnresolvedYearError if a model refers to a year that doesn't exist. */
+export function calculate(scenario: Scenario, sharedYears: YearVariable[] = []): CalculationOutput {
   const { startYear, endYear } = scenario.config;
   const startingCashBalance = scenario.config.startingCashBalance ?? 0;
-  const enabledModels = scenario.models.filter((m) => m.enabled);
+  const named = namedYears(scenario, sharedYears);
+  const enabledModels = resolveModels(scenario.models, named).filter((m) => m.enabled);
 
   // Pre-calculate retirement accounts (they need sequential balance tracking)
   const retirementModels = enabledModels.filter(
@@ -118,6 +121,7 @@ export function calculate(scenario: Scenario): CalculationOutput {
   return {
     scenarioId: scenario.id,
     scenarioName: scenario.name,
+    namedYears: named,
     years,
     accountBalances: allAccountBalances,
   };

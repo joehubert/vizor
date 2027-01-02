@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import type { SalaryModel, Defaults, IncreaseType } from '../../types/models';
+import type { SalaryModel, Defaults, IncreaseType, YearRef } from '../../types/models';
+import { useYears } from '../../utils/years';
+import YearInput from './YearInput';
 
 interface Props {
-  model: SalaryModel;
+  model: SalaryModel<YearRef>;
   defaults: Defaults;
-  onSave: (model: SalaryModel) => void;
+  onSave: (model: SalaryModel<YearRef>) => void;
   onDelete?: () => void;
   onCancel: () => void;
 }
 
 export default function SalaryForm({ model, defaults, onSave, onDelete, onCancel }: Props) {
   const [form, setForm] = useState({ ...model });
+  const { resolve } = useYears();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   function validate(): boolean {
@@ -19,7 +22,7 @@ export default function SalaryForm({ model, defaults, onSave, onDelete, onCancel
     if (!form.amount || form.amount <= 0) errs.amount = 'Must be positive';
     if (!form.startYear) errs.startYear = 'Required';
     if (!form.endYear) errs.endYear = 'Required';
-    if (form.endYear < form.startYear) errs.endYear = 'Must be after start year';
+    if (resolve(form.endYear) < resolve(form.startYear)) errs.endYear = 'Must be after start year';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -41,16 +44,8 @@ export default function SalaryForm({ model, defaults, onSave, onDelete, onCancel
           <input type="number" value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} />
           {errors.amount && <div className="form-error">{errors.amount}</div>}
         </div>
-        <div className="form-group">
-          <label>Start year</label>
-          <input type="number" value={form.startYear || ''} onChange={(e) => setForm({ ...form, startYear: Number(e.target.value) })} />
-          {errors.startYear && <div className="form-error">{errors.startYear}</div>}
-        </div>
-        <div className="form-group">
-          <label>End year</label>
-          <input type="number" value={form.endYear || ''} onChange={(e) => setForm({ ...form, endYear: Number(e.target.value) })} />
-          {errors.endYear && <div className="form-error">{errors.endYear}</div>}
-        </div>
+        <YearInput label="Start year" value={form.startYear} error={errors.startYear} onChange={(startYear) => setForm({ ...form, startYear })} />
+        <YearInput label="End year" value={form.endYear} error={errors.endYear} onChange={(endYear) => setForm({ ...form, endYear })} />
         <div className="form-group">
           <label>How does it grow?</label>
           <select value={form.increaseType} onChange={(e) => setForm({ ...form, increaseType: e.target.value as IncreaseType })}>

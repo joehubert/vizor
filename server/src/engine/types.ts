@@ -1,8 +1,12 @@
 // Vizor — Calculation Output Types
 
+import type { YearVariable } from '../types.js';
+
 export interface CalculationOutput {
   scenarioId: string;
   scenarioName: string;
+  /** The named years this scenario used, with their values. */
+  namedYears: YearVariable[];
   years: YearData[];
   accountBalances: AccountBalanceYear[];
 }

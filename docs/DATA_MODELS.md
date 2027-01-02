@@ -12,6 +12,8 @@ interface Scenario {
   config: ScenarioConfig;
   basedOn: string | null;          // Name of baseline scenario, or null if this IS the baseline
   models: Model[];                 // All financial models in this scenario
+  yearVariables?: YearVariable[];  // Named years only this scenario has
+  yearOverrides?: Record<string, number>; // Its own value for a shared year, by the shared year's id
 }
 
 interface ScenarioConfig {
@@ -28,6 +30,27 @@ interface ScenarioConfig {
 - The id never changes. Renaming a scenario changes only `name`, so the file stays where it is.
 - On load, the id always comes from the filename. Files saved before ids existed need no changes, and any `id` inside a file is ignored.
 - Files that already share a name keep working. The UI shows the id next to the name to tell them apart.
+
+## Named Years
+
+A named year, such as "Joe retires", is defined once. Models refer to it, so changing it moves all of them.
+
+```typescript
+interface YearVariable {
+  id: string;                      // UUID. References use this, so renaming is safe
+  name: string;                    // 1 to 50 characters
+  value: number;                   // Calendar year
+}
+
+type YearRef = number | { var: string; offset?: number };  // var is a YearVariable id
+```
+
+`{ "var": "<id>", "offset": -1 }` is the year before the named one. A model's `startYear`, `endYear` and `year` can be a `YearRef`, and so can the years of a contribution or distribution schedule. A scenario's own `startYear` and `endYear`, and an account's `balanceAsOfYear`, are always literal years.
+
+- **Shared years** are an array of `YearVariable` in `data/shared-years.json`. Every scenario can use them. The file is ignored by Git and is created the first time one is saved.
+- **Overrides** in `yearOverrides` replace a shared year's value in one scenario. Without one, the scenario follows the shared value.
+- **A scenario's own years** are in its `yearVariables`.
+- Duplicating a scenario keeps the ids of its own years and its overrides, so the copied models still refer to the right years.
 
 ## Model Types
 
@@ -72,8 +95,8 @@ type IncreaseType = 'percent' | 'flat';
 interface SalaryModel extends ModelBase {
   type: 'salary';
   amount: number;                  // Annual take-home pay
-  startYear: number;
-  endYear: number;
+  startYear: YearRef;
+  endYear: YearRef;
   increaseType: IncreaseType;      // Default: 'percent'
   increaseRate: number;            // Default: CPI rate
 }
@@ -87,8 +110,8 @@ interface SalaryModel extends ModelBase {
 interface RecurringExpenseModel extends ModelBase {
   type: 'recurring_expense';
   amount: number;                  // Annual expense amount
-  startYear: number;
-  endYear: number;
+  startYear: YearRef;
+  endYear: YearRef;
   increaseType: IncreaseType;      // Default: 'percent'
   increaseRate: number;            // Default: CPI rate
 }
@@ -102,7 +125,7 @@ interface RecurringExpenseModel extends ModelBase {
 interface OneTimeExpenseModel extends ModelBase {
   type: 'onetime_expense';
   amount: number;
-  year: number;
+  year: YearRef;
 }
 ```
 
@@ -114,7 +137,7 @@ interface OneTimeExpenseModel extends ModelBase {
 interface OneTimeIncomeModel extends ModelBase {
   type: 'onetime_income';
   amount: number;
-  year: number;
+  year: YearRef;
 }
 ```
 
@@ -128,7 +151,7 @@ interface MortgageModel extends ModelBase {
   loanAmount: number;
   interestRate: number;            // Annual rate as percent (e.g., 5.0)
   termYears: number;               // e.g., 30
-  startYear: number;               // Year the mortgage began
+  startYear: YearRef;              // Year the mortgage began
 }
 ```
 
@@ -146,7 +169,7 @@ interface CarLoanModel extends ModelBase {
   loanAmount: number;
   interestRate: number;            // Annual rate as percent
   termYears: number;               // e.g., 5
-  startYear: number;
+  startYear: YearRef;
 }
 ```
 
@@ -168,8 +191,8 @@ interface RetirementAccountModel extends ModelBase {
 
 interface Schedule {
   amount: number;                  // Annual contribution or distribution amount
-  startYear: number;
-  endYear: number;
+  startYear: YearRef;
+  endYear: YearRef;
   increaseType: IncreaseType;      // Default: 'percent'
   increaseRate: number;            // Default: 0 for contributions, CPI for distributions
   taxRate?: number;                // Optional tax rate as percent (0–100). Applied to distributions to compute after-tax income. Does not affect balance depletion.
@@ -188,8 +211,8 @@ interface Schedule {
 interface SocialSecurityModel extends ModelBase {
   type: 'social_security';
   annualBenefit: number;           // Estimated annual benefit at start
-  startYear: number;               // Year benefits begin
-  endYear: number;                 // Defaults to scenario end year
+  startYear: YearRef;              // Year benefits begin
+  endYear: YearRef;                // Defaults to scenario end year
   increaseRate: number;            // Annual COLA percent, defaults to CPI or socialSecurityCOLA from defaults
 }
 ```
@@ -230,12 +253,18 @@ The server checks every scenario and defaults update before writing it, using th
 | Loan `interestRate` | More than 0, up to 100. 0% is not supported yet |
 | `termYears` | A whole number from 1 to 50 |
 | Years | Whole numbers from 1900 to 2200, with `startYear` no later than `endYear` |
+| Named year names | 1 to 50 characters, and different from every other year the scenario can use, ignoring case |
+| References | The named year must exist, and `offset` is a whole number from -100 to 100 |
 | Scenario length | `endYear` at most 100 years after `startYear` |
 | `description` | At most 200 characters |
 
 Unknown fields are kept.
 
+The year rules apply to the result of each reference, so a change to a named year is rejected if it would put a model's start after its end. A change to a shared year is checked against every scenario, and is rejected if it would break any of them or remove a year they use. Nothing is written in that case.
+
 **Older files.** A file saved before these rules existed still loads and calculates as before. The response lists anything that breaks a rule in `problems`, and the UI shows that list. An update is not rejected for a problem the stored file already has in a part that isn't being edited. Each model is one part, and switching it on or off doesn't count as an edit.
+
+**Missing years.** A scenario that refers to a year that doesn't exist returns `422` rather than results without that model. So does a damaged `shared-years.json`. This only happens if files are edited or moved outside Vizor.
 
 **Unusable files.** A scenario that isn't valid JSON, or that would crash or stall the engine, returns `422` with the file name and reason. Missing or invalid values in `defaults.json` are replaced with built-in defaults when it is read.
 
@@ -246,6 +275,7 @@ The calculation engine takes a `Scenario` and produces this output, which the fr
 ```typescript
 interface CalculationOutput {
   scenarioName: string;
+  namedYears: YearVariable[];      // Shared and own years, with the values this scenario used
   years: YearData[];
   accountBalances: AccountBalanceYear[];  // Retirement/investment account tracking
 }

@@ -1,6 +1,7 @@
 import express from 'express';
 import { getAllowedOrigins, restrictAccess } from './access.js';
 import scenarioRoutes from './routes/scenarios.js';
+import sharedYearRoutes from './routes/sharedYears.js';
 import defaultRoutes from './routes/defaults.js';
 
 const app = express();
@@ -11,6 +12,7 @@ app.use(restrictAccess(getAllowedOrigins()));
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/scenarios', scenarioRoutes);
+app.use('/api/shared-years', sharedYearRoutes);
 app.use('/api/defaults', defaultRoutes);
 
 // Global error handler

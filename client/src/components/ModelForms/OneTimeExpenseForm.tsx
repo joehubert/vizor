@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { OneTimeExpenseModel } from '../../types/models';
+import type { OneTimeExpenseModel, YearRef } from '../../types/models';
+import YearInput from './YearInput';
 
 interface Props {
-  model: OneTimeExpenseModel;
-  onSave: (model: OneTimeExpenseModel) => void;
+  model: OneTimeExpenseModel<YearRef>;
+  onSave: (model: OneTimeExpenseModel<YearRef>) => void;
   onDelete?: () => void;
   onCancel: () => void;
 }
@@ -38,11 +39,7 @@ export default function OneTimeExpenseForm({ model, onSave, onDelete, onCancel }
           <input type="number" value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} />
           {errors.amount && <div className="form-error">{errors.amount}</div>}
         </div>
-        <div className="form-group">
-          <label>Year</label>
-          <input type="number" value={form.year || ''} onChange={(e) => setForm({ ...form, year: Number(e.target.value) })} />
-          {errors.year && <div className="form-error">{errors.year}</div>}
-        </div>
+        <YearInput label="Year" value={form.year} error={errors.year} onChange={(year) => setForm({ ...form, year })} />
       </div>
       <div className="form-actions">
         {onDelete && <button className="btn-delete" onClick={onDelete}>Delete</button>}

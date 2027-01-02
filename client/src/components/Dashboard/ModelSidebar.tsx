@@ -1,9 +1,15 @@
 import { useRef, useEffect } from 'react';
-import type { Model } from '../../types/models';
+import type { StoredModel, YearVariable } from '../../types/models';
+import { describeNamedDates } from '../../utils/years';
 import './ModelSidebar.css';
 
 interface Props {
-  models: Model[];
+  /** The named years of this scenario, with the values it uses. */
+  years: YearVariable[];
+  /** Ids of shared years that this scenario has its own value for. */
+  overriddenYearIds: string[];
+  onEditYears: () => void;
+  models: StoredModel[];
   selectedModelId: string | null;
   onSelectModel: (id: string) => void;
   onToggleModel: (id: string, enabled: boolean) => void;
@@ -12,12 +18,12 @@ interface Props {
 }
 
 interface GroupedModels {
-  income: Model[];
-  expenses: Model[];
-  accounts: Model[];
+  income: StoredModel[];
+  expenses: StoredModel[];
+  accounts: StoredModel[];
 }
 
-function groupModels(models: Model[]): GroupedModels {
+function groupModels(models: StoredModel[]): GroupedModels {
   const groups: GroupedModels = { income: [], expenses: [], accounts: [] };
   for (const m of models) {
     switch (m.type) {
@@ -43,17 +49,21 @@ function groupModels(models: Model[]): GroupedModels {
 function ModelGroup({
   label,
   models,
+  years,
   selectedModelId,
   onSelectModel,
   onToggleModel,
 }: {
   label: string;
-  models: Model[];
+  models: StoredModel[];
+  years: YearVariable[];
   selectedModelId: string | null;
   onSelectModel: (id: string) => void;
   onToggleModel: (id: string, enabled: boolean) => void;
 }) {
   if (models.length === 0) return null;
+  const subtitle = (m: StoredModel) =>
+    [formatType(m.type), describeNamedDates(m, years)].filter(Boolean).join(' · ');
   return (
     <div className="model-group">
       <h4 className="model-group-label">{label}</h4>
@@ -74,7 +84,7 @@ function ModelGroup({
             onClick={() => onSelectModel(m.id)}
           >
             <span className="model-item-desc">{m.description || '(untitled)'}</span>
-            <span className="model-item-type">{formatType(m.type)}</span>
+            <span className="model-item-type" title={subtitle(m)}>{subtitle(m)}</span>
           </button>
         </div>
       ))}
@@ -88,6 +98,9 @@ function formatType(type: string): string {
 
 export default function ModelSidebar({
   models,
+  years,
+  overriddenYearIds,
+  onEditYears,
   selectedModelId,
   onSelectModel,
   onToggleModel,
@@ -107,6 +120,22 @@ export default function ModelSidebar({
 
   return (
     <aside className="model-sidebar">
+      <h4 className="model-group-label">Named years</h4>
+      {years.length > 0 && (
+        <ul className="year-list">
+          {years.map((y) => (
+            <li key={y.id}>
+              <span className="year-list-name" title={y.name}>{y.name}</span>
+              {overriddenYearIds.includes(y.id)
+                ? <span className="year-list-own" title="Only in this scenario. Other scenarios use the shared year.">{y.value}*</span>
+                : <span>{y.value}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button className="edit-years-btn" onClick={onEditYears}>
+        {years.length > 0 ? 'Edit years' : '+ Name a year'}
+      </button>
       {models.length > 0 && (
         <label className="sidebar-toggle-all">
           <input
@@ -118,9 +147,9 @@ export default function ModelSidebar({
           All
         </label>
       )}
-      <ModelGroup label="Income" models={groups.income} selectedModelId={selectedModelId} onSelectModel={onSelectModel} onToggleModel={onToggleModel} />
-      <ModelGroup label="Expenses" models={groups.expenses} selectedModelId={selectedModelId} onSelectModel={onSelectModel} onToggleModel={onToggleModel} />
-      <ModelGroup label="Accounts" models={groups.accounts} selectedModelId={selectedModelId} onSelectModel={onSelectModel} onToggleModel={onToggleModel} />
+      <ModelGroup label="Income" models={groups.income} years={years} selectedModelId={selectedModelId} onSelectModel={onSelectModel} onToggleModel={onToggleModel} />
+      <ModelGroup label="Expenses" models={groups.expenses} years={years} selectedModelId={selectedModelId} onSelectModel={onSelectModel} onToggleModel={onToggleModel} />
+      <ModelGroup label="Accounts" models={groups.accounts} years={years} selectedModelId={selectedModelId} onSelectModel={onSelectModel} onToggleModel={onToggleModel} />
 
       {models.length === 0 && (
         <div className="sidebar-empty">

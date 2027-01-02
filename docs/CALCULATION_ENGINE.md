@@ -8,7 +8,7 @@ The calculation engine takes a `Scenario` and produces a `CalculationOutput`. It
 
 ```
 1. Read scenario config (startYear, endYear, cpiRate)
-2. Filter to enabled models only
+2. Replace every named year in the models with its value. Filter to enabled models only
 3. For each year in [startYear .. endYear]:
    a. For each model, calculate its contribution to that year
    b. Categorize each result as income or expense
@@ -17,6 +17,10 @@ The calculation engine takes a `Scenario` and produces a `CalculationOutput`. It
 4. For retirement/investment accounts, track balances separately
 5. Return CalculationOutput
 ```
+
+### Named Years
+
+`engine/resolve.ts` copies the models with each `YearRef` replaced by a number, so the model calculators only see literal years. A named year's value is the scenario's override if it has one, otherwise the shared value, plus the reference's `offset`. If the named year doesn't exist, `calculate` throws `UnresolvedYearError`.
 
 ## Model Calculation Logic
 

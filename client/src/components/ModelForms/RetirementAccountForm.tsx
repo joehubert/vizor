@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import type { RetirementAccountModel, Schedule, Defaults, IncreaseType } from '../../types/models';
+import type { RetirementAccountModel, Schedule, Defaults, IncreaseType, YearRef } from '../../types/models';
+import { useYears } from '../../utils/years';
+import YearInput from './YearInput';
 
 interface Props {
-  model: RetirementAccountModel;
+  model: RetirementAccountModel<YearRef>;
   defaults: Defaults;
   scenarioEndYear: number;
-  onSave: (model: RetirementAccountModel) => void;
+  onSave: (model: RetirementAccountModel<YearRef>) => void;
   onDelete?: () => void;
   onCancel: () => void;
 }
@@ -20,7 +22,7 @@ const EMPTY_CONTRIBUTIONS: Schedule = {
   increaseRate: 0,
 };
 
-function emptyDistributions(endYear: number, cpiRate: number): Schedule {
+function emptyDistributions(endYear: number, cpiRate: number): Schedule<YearRef> {
   return {
     amount: 0,
     startYear: currentYear + 20,
@@ -32,10 +34,10 @@ function emptyDistributions(endYear: number, cpiRate: number): Schedule {
 }
 
 function withDistributionDefaults(
-  schedule: Schedule | null,
+  schedule: Schedule<YearRef> | null,
   endYear: number,
   cpiRate: number,
-): Schedule {
+): Schedule<YearRef> {
   const base = schedule ?? emptyDistributions(endYear, cpiRate);
   return { ...base, taxRate: base.taxRate ?? 0 };
 }
@@ -44,15 +46,17 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
   const [form, setForm] = useState({ ...model });
   const [showContrib, setShowContrib] = useState(model.contributions !== null);
   const [showDistrib, setShowDistrib] = useState(model.distributions !== null);
-  const [contrib, setContrib] = useState<Schedule>(model.contributions ?? { ...EMPTY_CONTRIBUTIONS });
-  const [distrib, setDistrib] = useState<Schedule>(
+  const [contrib, setContrib] = useState<Schedule<YearRef>>(model.contributions ?? { ...EMPTY_CONTRIBUTIONS });
+  const [distrib, setDistrib] = useState<Schedule<YearRef>>(
     withDistributionDefaults(model.distributions, scenarioEndYear, defaults.cpiRate),
   );
+  const { resolve } = useYears();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // The engine ignores an account before its balance year.
-  function startsBeforeBalance(schedule: Schedule): boolean {
-    return schedule.amount > 0 && schedule.startYear > 0 && schedule.startYear < form.balanceAsOfYear;
+  function startsBeforeBalance(schedule: Schedule<YearRef>): boolean {
+    const startYear = resolve(schedule.startYear);
+    return schedule.amount > 0 && startYear > 0 && startYear < form.balanceAsOfYear;
   }
 
   function validate(): boolean {
@@ -65,13 +69,13 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
       if (contrib.amount !== 0 && (!contrib.amount || contrib.amount <= 0)) errs.contribAmount = 'Must be positive';
       if (!contrib.startYear) errs.contribStartYear = 'Required';
       if (!contrib.endYear) errs.contribEndYear = 'Required';
-      if (contrib.endYear < contrib.startYear) errs.contribEndYear = 'Must be after start year';
+      if (resolve(contrib.endYear) < resolve(contrib.startYear)) errs.contribEndYear = 'Must be after start year';
     }
     if (showDistrib) {
       if (distrib.amount !== 0 && (!distrib.amount || distrib.amount <= 0)) errs.distribAmount = 'Must be positive';
       if (!distrib.startYear) errs.distribStartYear = 'Required';
       if (!distrib.endYear) errs.distribEndYear = 'Required';
-      if (distrib.endYear < distrib.startYear) errs.distribEndYear = 'Must be after start year';
+      if (resolve(distrib.endYear) < resolve(distrib.startYear)) errs.distribEndYear = 'Must be after start year';
       if ((distrib.taxRate ?? 0) < 0 || (distrib.taxRate ?? 0) > 100) errs.distribTaxRate = 'Must be between 0 and 100';
     }
     setErrors(errs);
@@ -137,19 +141,12 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
               <input type="number" value={contrib.amount || ''} onChange={(e) => setContrib({ ...contrib, amount: Number(e.target.value) })} />
               {errors.contribAmount && <div className="form-error">{errors.contribAmount}</div>}
             </div>
-            <div className="form-group">
-              <label>Contributions start year</label>
-              <input type="number" value={contrib.startYear || ''} onChange={(e) => setContrib({ ...contrib, startYear: Number(e.target.value) })} />
+            <YearInput label="Contributions start year" value={contrib.startYear} error={errors.contribStartYear} onChange={(startYear) => setContrib({ ...contrib, startYear })}>
               {startsBeforeBalance(contrib) && (
                 <div className="form-warning">This account's balance starts in {form.balanceAsOfYear}, so contributions before then are ignored.</div>
               )}
-              {errors.contribStartYear && <div className="form-error">{errors.contribStartYear}</div>}
-            </div>
-            <div className="form-group">
-              <label>Contributions end year</label>
-              <input type="number" value={contrib.endYear || ''} onChange={(e) => setContrib({ ...contrib, endYear: Number(e.target.value) })} />
-              {errors.contribEndYear && <div className="form-error">{errors.contribEndYear}</div>}
-            </div>
+            </YearInput>
+            <YearInput label="Contributions end year" value={contrib.endYear} error={errors.contribEndYear} onChange={(endYear) => setContrib({ ...contrib, endYear })} />
             <div className="form-group">
               <label>How do contributions grow?</label>
               <select value={contrib.increaseType} onChange={(e) => setContrib({ ...contrib, increaseType: e.target.value as IncreaseType })}>
@@ -189,19 +186,12 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
               <input type="number" value={distrib.amount || ''} onChange={(e) => setDistrib({ ...distrib, amount: Number(e.target.value) })} />
               {errors.distribAmount && <div className="form-error">{errors.distribAmount}</div>}
             </div>
-            <div className="form-group">
-              <label>Withdrawals start year</label>
-              <input type="number" value={distrib.startYear || ''} onChange={(e) => setDistrib({ ...distrib, startYear: Number(e.target.value) })} />
+            <YearInput label="Withdrawals start year" value={distrib.startYear} error={errors.distribStartYear} onChange={(startYear) => setDistrib({ ...distrib, startYear })}>
               {startsBeforeBalance(distrib) && (
                 <div className="form-warning">This account's balance starts in {form.balanceAsOfYear}, so withdrawals before then are ignored.</div>
               )}
-              {errors.distribStartYear && <div className="form-error">{errors.distribStartYear}</div>}
-            </div>
-            <div className="form-group">
-              <label>Withdrawals end year</label>
-              <input type="number" value={distrib.endYear || ''} onChange={(e) => setDistrib({ ...distrib, endYear: Number(e.target.value) })} />
-              {errors.distribEndYear && <div className="form-error">{errors.distribEndYear}</div>}
-            </div>
+            </YearInput>
+            <YearInput label="Withdrawals end year" value={distrib.endYear} error={errors.distribEndYear} onChange={(endYear) => setDistrib({ ...distrib, endYear })} />
             <div className="form-group">
               <label>How do withdrawals grow?</label>
               <select value={distrib.increaseType} onChange={(e) => setDistrib({ ...distrib, increaseType: e.target.value as IncreaseType })}>

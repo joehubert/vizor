@@ -18,6 +18,7 @@ The application has a simple layout:
 ```
 
 - **Left sidebar:** List of models in the current scenario, grouped by category (Income, Expenses, Accounts). Each model shows its description and can be clicked to edit. An "Add Model" button opens the template picker.
+- **Named years** are listed above the models with the values this scenario uses. An asterisk marks a shared year that this scenario overrides. "Edit years" opens the Named Years dialog. A model that uses named years shows its dates by name.
 - **Top bar:** Application name, current scenario name with a dropdown to switch scenarios, a gear icon that opens Scenario Settings, and buttons for "New Scenario", "Duplicate", "Compare".
 - **Main content area:** Displays the active view — charts (default), data table, or scenario comparison.
 
@@ -84,6 +85,8 @@ Accessed via the "Compare" button. User selects 2-4 scenarios to compare.
 - The bottom overlay chart plots ONLY the Cumulative Net line from each scenario, with different colors and a legend identifying each scenario
 - All charts share the same X-axis range (the widest range across selected scenarios) and ideally the same Y-axis scale for easy visual comparison
 
+A table above the charts lists named years with the same name but different values in the compared scenarios. It is hidden if there are none.
+
 ## Model Forms
 
 When adding or editing a model, a form panel appears (either as a slide-over panel from the right or a modal). Each model type has its own form with type-specific fields and friendly labels.
@@ -108,6 +111,9 @@ When clicking "Add Model", the user sees a grid or list of model types to choose
 Each form should have a "Save" and "Cancel" button. Fields with defaults should be pre-filled. Required fields should be validated before save. If the server rejects a save, the error banner shows its message and the form stays open.
 
 When a scenario saved by an older version breaks the current rules, a notice above the sidebar and charts lists what to correct.
+
+#### Year fields
+Every model year except "Balance as of year" can follow a named year. Once any named year exists, the field has a dropdown with "A specific year" and each named year. Choosing a named year replaces the year input with the number of years to add, which can be negative, and shows the result, such as "→ 2031 (Joe retires − 1)". Going back to a specific year keeps the result.
 
 #### Salary / Income
 | Field Label | Maps To | Default | Required |
@@ -224,6 +230,13 @@ Hint below the benefit field: "Check ssa.gov for your estimated benefit"
 - Changing the CPI rate only affects the prefilled increase rate of models added later
 - After a save, the charts show the full year range again
 - The gear icon next to the application name is separate. It edits the defaults for new scenarios and models
+
+### Editing Named Years
+- The dialog lists the years shared by all scenarios, then the ones only this scenario has
+- Each shared year has a "Use a different year in this scenario" option
+- Each year shows the models that use it, and each shared year the scenarios that override it
+- A year that is in use can't be deleted. The message lists the models that use it
+- A change that would break another scenario is not saved, and the message names that scenario
 
 ### Editing Models in a Scenario
 - Clicking a model in the sidebar opens its form

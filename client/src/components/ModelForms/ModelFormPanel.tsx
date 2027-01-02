@@ -1,4 +1,4 @@
-import type { Model, Defaults } from '../../types/models';
+import type { StoredModel, Defaults } from '../../types/models';
 import SalaryForm from './SalaryForm';
 import RecurringExpenseForm from './RecurringExpenseForm';
 import OneTimeExpenseForm from './OneTimeExpenseForm';
@@ -21,11 +21,11 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 interface Props {
-  model: Model;
+  model: StoredModel;
   defaults: Defaults;
   scenarioEndYear: number;
   isNew: boolean;
-  onSave: (model: Model) => void;
+  onSave: (model: StoredModel) => void;
   onDelete: () => void;
   onCancel: () => void;
 }

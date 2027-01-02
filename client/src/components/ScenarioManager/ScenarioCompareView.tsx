@@ -22,6 +22,21 @@ function seriesKey(result: CalculationOutput): string {
   return `scenario-${result.scenarioId}`;
 }
 
+/** Named years that appear in more than one scenario with different values. */
+function differingYears(results: CalculationOutput[]) {
+  const byName = new Map<string, { name: string; values: (number | undefined)[] }>();
+  results.forEach((result, i) => {
+    for (const { name, value } of result.namedYears) {
+      const key = name.trim().toLowerCase();
+      const row = byName.get(key) ?? { name, values: results.map(() => undefined) };
+      row.values[i] = value;
+      byName.set(key, row);
+    }
+  });
+  return [...byName.values()].filter(({ values }) =>
+    new Set(values.filter((v) => v !== undefined)).size > 1);
+}
+
 interface Props {
   results: CalculationOutput[];
   onClose: () => void;
@@ -31,6 +46,8 @@ export default function ScenarioCompareView({ results, onClose }: Props) {
   const summaries = results.map((r) => ({ id: r.scenarioId, name: r.scenarioName }));
   const label = (r: CalculationOutput) =>
     scenarioLabel({ id: r.scenarioId, name: r.scenarioName }, summaries);
+
+  const yearRows = differingYears(results);
 
   // Build overlay chart data for both Cumulative Net and Cash on Hand comparisons
   const { overlayDataCumNet, overlayDataCashOnHand } = useMemo(() => {
@@ -82,6 +99,30 @@ export default function ScenarioCompareView({ results, onClose }: Props) {
       </div>
 
       <div className="compare-charts">
+        {yearRows.length > 0 && (
+          <section className="chart-section">
+            <h2>Named Years That Differ</h2>
+            <table className="year-differences">
+              <thead>
+                <tr>
+                  <th>Year</th>
+                  {results.map((r, i) => (
+                    <th key={r.scenarioId} style={{ color: SCENARIO_COLORS[i] }}>{label(r)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {yearRows.map(({ name, values }) => (
+                  <tr key={name}>
+                    <td>{name}</td>
+                    {values.map((value, i) => <td key={results[i].scenarioId}>{value ?? '–'}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
         {results.map((result, i) => (
           <section key={result.scenarioId} className="chart-section">
             <h2 style={{ color: SCENARIO_COLORS[i] }}>{label(result)}</h2>
