@@ -113,6 +113,17 @@ describe('updating scenarios', () => {
     expect((await call('GET', '')).body).toEqual([{ id: 'old', name: 'New' }]);
   });
 
+  it('recalculates over the new years when the settings change', async () => {
+    await call('POST', '', body('Plan'));
+    const { scenario } = (await call('GET', '/plan')).body;
+    const config = { startYear: 2026, endYear: 2040, cpiRate: 2.5, startingCashBalance: 900 };
+    const res = await call('PUT', '/plan', { ...scenario, name: 'Long Plan', description: 'To 2040', config });
+    expect(res.status).toBe(200);
+    expect(res.body.calculated.years).toHaveLength(15);
+    expect(res.body.calculated.years[0]).toMatchObject({ year: 2026, totalIncome: 0, cashOnHand: 900 });
+    expect(readFile('plan.json')).toMatchObject({ name: 'Long Plan', description: 'To 2040', config });
+  });
+
   it('returns 409 when renaming onto another scenario', async () => {
     await call('POST', '', body('A'));
     await call('POST', '', body('B'));

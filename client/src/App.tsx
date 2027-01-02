@@ -7,7 +7,8 @@ import DataTable from './components/DataTable/DataTable';
 import ModelSidebar from './components/Dashboard/ModelSidebar';
 import ModelFormPanel from './components/ModelForms/ModelFormPanel';
 import TemplatePicker from './components/ModelForms/TemplatePicker';
-import ScenarioManager from './components/ScenarioManager/ScenarioManager';
+import ScenarioManager, { type NewScenario } from './components/ScenarioManager/ScenarioManager';
+import ScenarioSettingsModal from './components/ScenarioManager/ScenarioSettingsModal';
 import ScenarioCompareView from './components/ScenarioManager/ScenarioCompareView';
 import SettingsModal from './components/Settings/SettingsModal';
 import { fetchJSON } from './utils/api';
@@ -17,26 +18,28 @@ import './App.css';
 const currentYear = new Date().getFullYear();
 
 function createNewModel(type: ModelType, defaults: Defaults, scenarioEndYear: number): Model {
+  // Keeps the start from landing after the end if the scenario is in the past
+  const startYear = Math.min(currentYear, scenarioEndYear);
   const id = crypto.randomUUID();
   const base = { id, enabled: true, description: '' };
 
   switch (type) {
     case 'salary':
-      return { ...base, type, amount: 0, startYear: currentYear, endYear: scenarioEndYear, increaseType: 'percent', increaseRate: defaults.cpiRate };
+      return { ...base, type, amount: 0, startYear, endYear: scenarioEndYear, increaseType: 'percent', increaseRate: defaults.cpiRate };
     case 'recurring_expense':
-      return { ...base, type, amount: 0, startYear: currentYear, endYear: scenarioEndYear, increaseType: 'percent', increaseRate: defaults.cpiRate };
+      return { ...base, type, amount: 0, startYear, endYear: scenarioEndYear, increaseType: 'percent', increaseRate: defaults.cpiRate };
     case 'onetime_expense':
-      return { ...base, type, amount: 0, year: currentYear };
+      return { ...base, type, amount: 0, year: startYear };
     case 'onetime_income':
-      return { ...base, type, amount: 0, year: currentYear };
+      return { ...base, type, amount: 0, year: startYear };
     case 'mortgage':
-      return { ...base, type, loanAmount: 0, interestRate: 0, termYears: 30, startYear: currentYear };
+      return { ...base, type, loanAmount: 0, interestRate: 0, termYears: 30, startYear };
     case 'car_loan':
-      return { ...base, type, loanAmount: 0, interestRate: 0, termYears: 5, startYear: currentYear };
+      return { ...base, type, loanAmount: 0, interestRate: 0, termYears: 5, startYear };
     case 'retirement_account':
-      return { ...base, type, currentBalance: 0, balanceAsOfYear: currentYear, growthRate: defaults.retirementGrowthRate, contributions: null, distributions: null };
+      return { ...base, type, currentBalance: 0, balanceAsOfYear: startYear, growthRate: defaults.retirementGrowthRate, contributions: null, distributions: null };
     case 'social_security':
-      return { ...base, type, annualBenefit: 0, startYear: currentYear, endYear: scenarioEndYear, increaseRate: defaults.socialSecurityCOLA };
+      return { ...base, type, annualBenefit: 0, startYear, endYear: scenarioEndYear, increaseRate: defaults.socialSecurityCOLA };
   }
 }
 
@@ -66,6 +69,7 @@ function App() {
 
   // Settings state
   const [showSettings, setShowSettings] = useState(false);
+  const [showScenarioSettings, setShowScenarioSettings] = useState(false);
 
   // Load scenarios and defaults on mount
   useEffect(() => {
@@ -131,43 +135,46 @@ function App() {
     setChartEndYear(years.at(-1)!.year);
   }, [detail]);
 
-  // Save updated scenario to server and refresh
-  function saveScenario(updatedModels: Model[]) {
-    if (!detail) return;
+  // Save a scenario to the server and show the recalculated result
+  function putScenario(updated: Scenario): Promise<void> {
     setSaving(true);
     setError(null);
-    const updatedScenario = { ...detail.scenario, models: updatedModels };
-    fetchJSON<ScenarioResponse>(scenarioUrl(detail.scenario.id), {
+    return fetchJSON<ScenarioResponse>(scenarioUrl(updated.id), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedScenario),
+      body: JSON.stringify(updated),
     })
-      .then((data) => {
-        showSaved(data);
-        setEditingModelId(null);
-        setNewModel(null);
-      })
-      .catch((err) => setError(err.message))
+      .then(showSaved)
       .finally(() => setSaving(false));
   }
 
-  // Save updated scenario config to server and refresh
+  // Save updated models
+  function saveScenario(updatedModels: Model[]) {
+    if (!detail) return;
+    putScenario({ ...detail.scenario, models: updatedModels })
+      .then(() => {
+        setEditingModelId(null);
+        setNewModel(null);
+      })
+      .catch((err) => setError(err.message));
+  }
+
+  // Save updated scenario config
   function saveConfig(updatedConfig: ScenarioConfig, onFailure: () => void) {
     if (!detail) return;
-    setSaving(true);
-    setError(null);
-    const updatedScenario = { ...detail.scenario, config: updatedConfig };
-    fetchJSON<ScenarioResponse>(scenarioUrl(detail.scenario.id), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedScenario),
-    })
-      .then(showSaved)
+    putScenario({ ...detail.scenario, config: updatedConfig })
       .catch((err) => {
         setError(err.message);
         onFailure();
-      })
-      .finally(() => setSaving(false));
+      });
+  }
+
+  // Save the settings dialog, which shows its own errors
+  function handleSaveSettings(updated: Scenario): Promise<void> {
+    return putScenario(updated).then(() => {
+      const { id, name } = updated;
+      setScenarios((list) => list.map((s) => (s.id === id ? { id, name } : s)));
+    });
   }
 
   // Toggle model enabled/disabled
@@ -219,7 +226,7 @@ function App() {
   }
 
   // Scenario management: create
-  function handleCreateScenario(name: string, description: string, basedOnId: string | null) {
+  function handleCreateScenario({ name, description, startYear, endYear }: NewScenario, basedOnId: string | null) {
     setSaving(true);
     const draft: Promise<Omit<Scenario, 'id'>> = basedOnId
       ? fetchJSON<ScenarioResponse>(scenarioUrl(basedOnId)).then(({ scenario }) => ({
@@ -232,7 +239,7 @@ function App() {
       : Promise.resolve({
           name,
           description,
-          config: { startYear: currentYear, endYear: currentYear + 30, cpiRate: defaults?.cpiRate ?? 3, startingCashBalance: 0 },
+          config: { startYear, endYear, cpiRate: defaults?.cpiRate ?? 3, startingCashBalance: 0 },
           basedOn: null,
           models: [],
         });
@@ -301,10 +308,16 @@ function App() {
     setCompareResults(null);
   }
 
+  // New models start from this scenario's CPI rate, not the global default
+  const scenarioDefaults = defaults && {
+    ...defaults,
+    cpiRate: detail?.scenario.config.cpiRate ?? defaults.cpiRate,
+  };
+
   // Template picker selected
   function handleTemplateSelect(type: ModelType) {
-    if (!defaults || !detail) return;
-    const model = createNewModel(type, defaults, detail.scenario.config.endYear);
+    if (!scenarioDefaults || !detail) return;
+    const model = createNewModel(type, scenarioDefaults, detail.scenario.config.endYear);
     setNewModel(model);
     setShowTemplatePicker(false);
     setEditingModelId(null);
@@ -340,7 +353,8 @@ function App() {
           <button
             className="settings-btn"
             onClick={() => setShowSettings(true)}
-            title="Settings"
+            title="Default settings"
+            aria-label="Default settings"
           >
             &#9881;
           </button>
@@ -351,6 +365,8 @@ function App() {
           selected={selected}
           onSwitch={handleScenarioSwitch}
           onCreate={handleCreateScenario}
+          settingsDisabled={!detail || detail.scenario.id !== selected || compareResults !== null}
+          onOpenSettings={() => setShowScenarioSettings(true)}
           onDuplicate={handleDuplicateScenario}
           onDelete={handleDeleteScenario}
           onCompare={handleCompare}
@@ -389,7 +405,7 @@ function App() {
         </div>
       )}
 
-      {!loading && !compareResults && detail && defaults && (
+      {!loading && !compareResults && detail && scenarioDefaults && (
         <div className="main-content">
           <ModelSidebar
             models={detail.scenario.models}
@@ -425,7 +441,7 @@ function App() {
                 <input
                   type="number"
                   defaultValue={detail.scenario.config.startingCashBalance ?? 0}
-                  key={`${detail.scenario.id}-cash`}
+                  key={`${detail.scenario.id}-cash-${detail.scenario.config.startingCashBalance}`}
                   onBlur={(e) => {
                     const input = e.target;
                     const value = Number(input.value) || 0;
@@ -479,15 +495,15 @@ function App() {
                 )}
                 <section className="chart-section">
                   <h2>Income, Expenses & Net</h2>
-                  <OverviewLineChart years={filteredYears} negativeZoneColor={defaults.negativeZoneColor} />
+                  <OverviewLineChart years={filteredYears} negativeZoneColor={scenarioDefaults.negativeZoneColor} />
                 </section>
                 <section className="chart-section">
                   <h2>Income & Expense Breakdown</h2>
-                  <StackedBarChart years={filteredYears} negativeZoneColor={defaults.negativeZoneColor} />
+                  <StackedBarChart years={filteredYears} negativeZoneColor={scenarioDefaults.negativeZoneColor} />
                 </section>
                 <section className="chart-section">
                   <h2>Investment Account Balance Projection</h2>
-                  <InvestmentBalanceChart accountBalances={filteredAccountBalances} negativeZoneColor={defaults.negativeZoneColor} />
+                  <InvestmentBalanceChart accountBalances={filteredAccountBalances} negativeZoneColor={scenarioDefaults.negativeZoneColor} />
                 </section>
               </div>
             )}
@@ -505,7 +521,7 @@ function App() {
             <ModelFormPanel
               key={editingModel.id}
               model={editingModel}
-              defaults={defaults}
+              defaults={scenarioDefaults}
               scenarioEndYear={detail.scenario.config.endYear}
               isNew={newModel !== null}
               onSave={handleSaveModel}
@@ -539,6 +555,16 @@ function App() {
         <TemplatePicker
           onSelect={handleTemplateSelect}
           onClose={() => setShowTemplatePicker(false)}
+        />
+      )}
+
+      {showScenarioSettings && detail && (
+        <ScenarioSettingsModal
+          scenario={detail.scenario}
+          scenarios={scenarios}
+          saving={saving}
+          onSave={handleSaveSettings}
+          onClose={() => setShowScenarioSettings(false)}
         />
       )}
 

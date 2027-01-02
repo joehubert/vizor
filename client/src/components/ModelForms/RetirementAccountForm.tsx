@@ -212,7 +212,7 @@ export default function RetirementAccountForm({ model, defaults, scenarioEndYear
             <div className="form-group">
               <label>Annual increase</label>
               <input type="number" step="0.1" value={distrib.increaseRate} onChange={(e) => setDistrib({ ...distrib, increaseRate: Number(e.target.value) })} />
-              <div className="form-hint">Default CPI: {defaults.cpiRate}%</div>
+              <div className="form-hint">Scenario CPI rate: {defaults.cpiRate}%</div>
             </div>
             <div className="form-group">
               <label>Tax rate on withdrawals (%)</label>

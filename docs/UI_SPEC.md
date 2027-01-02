@@ -18,7 +18,7 @@ The application has a simple layout:
 ```
 
 - **Left sidebar:** List of models in the current scenario, grouped by category (Income, Expenses, Accounts). Each model shows its description and can be clicked to edit. An "Add Model" button opens the template picker.
-- **Top bar:** Application name, current scenario name with a dropdown to switch scenarios, and buttons for "New Scenario", "Duplicate", "Compare".
+- **Top bar:** Application name, current scenario name with a dropdown to switch scenarios, a gear icon that opens Scenario Settings, and buttons for "New Scenario", "Duplicate", "Compare".
 - **Main content area:** Displays the active view — charts (default), data table, or scenario comparison.
 
 ## Views
@@ -117,7 +117,7 @@ When a scenario saved by an older version breaks the current rules, a notice abo
 | "Start year" | startYear | Current year | Yes |
 | "End year" | endYear | — | Yes |
 | "How does it grow?" | increaseType | percent | Yes |
-| "Annual raise (%)" or "Annual raise ($)" | increaseRate | CPI rate | Yes |
+| "Annual raise (%)" or "Annual raise ($)" | increaseRate | Scenario CPI rate | Yes |
 
 The increase rate label should change based on the selected increase type.
 
@@ -129,7 +129,7 @@ The increase rate label should change based on the selected increase type.
 | "Start year" | startYear | Current year | Yes |
 | "End year" | endYear | Scenario end year | Yes |
 | "How does it grow?" | increaseType | percent | Yes |
-| "Annual increase (%)" or "Annual increase ($)" | increaseRate | CPI rate | Yes |
+| "Annual increase (%)" or "Annual increase ($)" | increaseRate | Scenario CPI rate | Yes |
 
 For common expense types (utilities, household, insurance), show the typical cost from defaults.json as a hint below the amount field: "Typical US household: ~$6,000/year"
 
@@ -187,7 +187,7 @@ Show calculated monthly and annual payment (same as mortgage).
 | "Withdrawals start year" | distributions.startYear | — | No* |
 | "Withdrawals end year" | distributions.endYear | Scenario end year | No* |
 | "How do withdrawals grow?" | distributions.increaseType | percent | No* |
-| "Annual increase" | distributions.increaseRate | CPI rate | No* |
+| "Annual increase" | distributions.increaseRate | Scenario CPI rate | No* |
 | "Tax rate on withdrawals (%)" | distributions.taxRate | 0 | No |
 
 *Contribution and distribution sections should be collapsible. If a section is left empty, the schedule is null.
@@ -213,8 +213,17 @@ Hint below the benefit field: "Check ssa.gov for your estimated benefit"
 - User clicks "New Scenario"
 - Prompted for name and description. The name must not match an existing scenario, ignoring case
 - Optionally selects a baseline scenario to base it on
-- If based on a baseline, all models are copied and the user can toggle/edit
+- If based on a baseline, its models and settings are copied and the user can toggle/edit
+- Otherwise, prompted for a start and end year, prefilled with the current year and 30 years later
 - The new scenario is selected in the picker
+
+### Editing Scenario Settings
+- The gear icon next to the scenario picker opens a dialog with name, description, start year, end year, CPI rate and starting cash balance
+- Fields follow the server's validation rules, and Save is disabled while an edited field breaks one
+- Models that fall entirely outside the year range are listed as a warning, which does not block saving
+- Changing the CPI rate only affects the prefilled increase rate of models added later
+- After a save, the charts show the full year range again
+- The gear icon next to the application name is separate. It edits the defaults for new scenarios and models
 
 ### Editing Models in a Scenario
 - Clicking a model in the sidebar opens its form

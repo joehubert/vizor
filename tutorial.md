@@ -10,7 +10,7 @@ Vizor is a personal finance projection tool that helps you model your financial 
 
 When you open Vizor, you'll see three main areas:
 
-- **Top bar** — the application name, a dropdown to switch between scenarios, and buttons to create, duplicate, or compare scenarios.
+- **Top bar** — the application name, a dropdown to switch between scenarios, and buttons to create, duplicate, or compare scenarios. The gear icon next to the dropdown opens the current scenario's settings.
 - **Left sidebar** — the list of financial models in the current scenario, grouped by category (Income, Expenses, Accounts). An **+ Add** button at the bottom lets you add new models.
 - **Main content area** — charts (the default view), a data table, or a scenario comparison.
 
@@ -83,6 +83,8 @@ The data table is useful when you want to dig into specific numbers — for exam
 ### Step 1: Create a new scenario
 
 Click **New Scenario** in the top bar. Give it a name, a start year, and an end year. A good starting point is the current year through your expected end of retirement (e.g., 2025–2060).
+
+To change the name, years, CPI rate, or starting cash later, click the gear icon next to the scenario dropdown. The CPI rate is only the suggested yearly increase for models you add afterward. Models you already have keep their own rates.
 
 ### Step 2: Add your income
 

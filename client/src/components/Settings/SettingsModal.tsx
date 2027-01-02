@@ -47,7 +47,7 @@ export default function SettingsModal({ defaults, onSave, onClose }: Props) {
   return (
     <div className="settings-overlay" onClick={onClose}>
       <div className="settings-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>Settings</h3>
+        <h3>Default Settings</h3>
 
         {error && <p className="settings-error">{error}</p>}
 
@@ -59,7 +59,7 @@ export default function SettingsModal({ defaults, onSave, onClose }: Props) {
             value={form.cpiRate}
             onChange={(e) => setField('cpiRate', Number(e.target.value))}
           />
-          <p className="form-hint">Default annual increase rate for new income and expense models</p>
+          <p className="form-hint">CPI rate that new scenarios start with. Change an existing scenario's rate in its own settings.</p>
         </div>
 
         <div className="form-group">
