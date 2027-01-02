@@ -160,7 +160,7 @@ interface CarLoanModel extends ModelBase {
 interface RetirementAccountModel extends ModelBase {
   type: 'retirement_account';
   currentBalance: number;
-  balanceAsOfYear: number;         // Year the balance reflects
+  balanceAsOfYear: number;         // Year the balance reflects. The account is ignored before this year
   growthRate: number;              // Expected annual return as percent (e.g., 6.0)
   contributions: Schedule | null;
   distributions: Schedule | null;

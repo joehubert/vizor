@@ -82,6 +82,12 @@
   margin-top: 0.2rem;
 }
 
+.form-warning {
+  font-size: 0.75rem;
+  color: #92600a;
+  margin-top: 0.2rem;
+}
+
 .form-section-label-row {
   display: flex;
   align-items: baseline;

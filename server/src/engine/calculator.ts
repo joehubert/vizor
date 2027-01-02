@@ -59,7 +59,7 @@ export function calculate(scenario: Scenario): CalculationOutput {
       m.type === 'retirement_account',
   );
   const retirementOutputs = retirementModels.map((model) =>
-    calculateRetirementAccount(model, startYear, endYear),
+    calculateRetirementAccount(model, endYear),
   );
 
   const nonRetirementModels = enabledModels.filter(
