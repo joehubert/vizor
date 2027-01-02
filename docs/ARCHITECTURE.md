@@ -116,4 +116,4 @@ vizor/
 - **JSON files, not a database.** Files are stored in `data/`. This keeps the app simple and the data human-readable/editable.
 - **Monorepo with shared types.** TypeScript types for models and calculation output are defined once and shared between server and client.
 - **Charts are the primary view.** The UI leads with charts; the data table is a secondary drill-down/export feature.
-- **CPI auto-inflation by default.** Every model that has an increase rate defaults to the global CPI rate from `defaults.json`. Users override per-model.
+- **CPI auto-inflation by default.** Every model that has an increase rate defaults to the scenario's CPI rate. New scenarios take theirs from `defaults.json`. Users override per scenario and per model.

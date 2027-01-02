@@ -40,7 +40,12 @@
   padding: 0.2rem;
 }
 
-.settings-btn:hover {
+.settings-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.settings-btn:hover:not(:disabled) {
   color: #1a1a2e;
 }
 

@@ -38,7 +38,7 @@ function applyIncrease(baseAmount, increaseType, increaseRate, yearsElapsed):
 
 If a model's `increaseRate` is not explicitly set by the user, it defaults to the scenario's `cpiRate`. The engine should treat the scenario's `cpiRate` as the fallback for any model that supports increases.
 
-Implementation note: In the stored JSON, the `increaseRate` will always have an explicit value (set to CPI at creation time). The defaulting happens in the UI when creating a model, not in the engine. The engine always uses the stored value.
+Implementation note: In the stored JSON, the `increaseRate` will always have an explicit value (set to CPI at creation time). The defaulting happens in the UI when creating a model, not in the engine. The engine always uses the stored value, so changing a scenario's `cpiRate` later does not change its existing models or results.
 
 ---
 

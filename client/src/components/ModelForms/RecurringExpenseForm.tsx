@@ -74,7 +74,7 @@ export default function RecurringExpenseForm({ model, defaults, onSave, onDelete
         <div className="form-group">
           <label>{form.increaseType === 'percent' ? 'Annual increase (%)' : 'Annual increase ($)'}</label>
           <input type="number" step="0.1" value={form.increaseRate} onChange={(e) => setForm({ ...form, increaseRate: Number(e.target.value) })} />
-          <div className="form-hint">Default CPI: {defaults.cpiRate}%</div>
+          <div className="form-hint">Scenario CPI rate: {defaults.cpiRate}%</div>
         </div>
       </div>
       <div className="form-actions">

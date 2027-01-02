@@ -61,7 +61,7 @@ export default function SalaryForm({ model, defaults, onSave, onDelete, onCancel
         <div className="form-group">
           <label>{form.increaseType === 'percent' ? 'Annual raise (%)' : 'Annual raise ($)'}</label>
           <input type="number" step="0.1" value={form.increaseRate} onChange={(e) => setForm({ ...form, increaseRate: Number(e.target.value) })} />
-          <div className="form-hint">Default CPI: {defaults.cpiRate}%</div>
+          <div className="form-hint">Scenario CPI rate: {defaults.cpiRate}%</div>
         </div>
       </div>
       <div className="form-actions">

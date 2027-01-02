@@ -17,7 +17,7 @@ interface Scenario {
 interface ScenarioConfig {
   startYear: number;               // First year of projection
   endYear: number;                 // Last year of projection
-  cpiRate: number;                 // Default annual inflation rate (percent), from defaults.json
+  cpiRate: number;                 // Prefills the increase rate of new models (percent). Starts from defaults.json
   startingCashBalance: number;     // Cash at the start of startYear. Default: 0
 }
 ```
